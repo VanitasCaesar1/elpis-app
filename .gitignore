@@ -1,0 +1,48 @@
+# Dependencies and NitroUI build metadata
+node_modules/
+.nitro/
+
+# Editors and OS
+.DS_Store
+*.tsbuildinfo
+**/xcuserdata/
+.egm/
+.claude/
+.feel/
+
+# Android build output (no trailing slash: these can be symlinks to an external disk)
+android/.gradle
+android/.kotlin
+android/build
+android/app/build
+android/**/.cxx
+android/local.properties
+
+# Keys never go in git
+*.keystore
+# The template's, which everyone has
+!android/app/debug.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+keystore.properties
+.env*
+
+# Built apps
+*.apk
+*.aab
+*.ipa
+
+# The site: what a build writes, and the pages made from the recorded apps
+site/dist/
+site/.astro/
+site/.wrangler/
+site/public/live/
+site/src/phone/apps.json
+
+# The film: its bundle
+film/dist/
+
+# Design references (never committed)
+.reference/

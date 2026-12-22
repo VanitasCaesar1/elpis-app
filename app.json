@@ -1,0 +1,9 @@
+{
+  "name": "Elpis",
+  "reactCompiler": false,
+  "bundler": {
+    "plugins": [
+      "./bundler/anthropicSdk.ts"
+    ]
+  }
+}

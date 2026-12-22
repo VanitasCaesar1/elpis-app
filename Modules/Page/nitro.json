@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "page"
+  ],
+  "apple": {
+    "moduleName": "Page"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "page"
+    ],
+    "cxxLibName": "Page"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

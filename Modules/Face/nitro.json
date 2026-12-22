@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "face"
+  ],
+  "apple": {
+    "moduleName": "Face"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "face"
+    ],
+    "cxxLibName": "Face"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}
