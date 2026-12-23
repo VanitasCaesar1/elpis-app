@@ -1,0 +1,23 @@
+{
+  // The website on Cloudflare: the files in dist/, and one function for the waitlist. README.md says how to put it online.
+  "name": "elpis-site",
+  "compatibility_date": "2026-12-01",
+  // Only the domain answers, so nobody gets round the waitlist's limit.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Cloudflare's logs would keep each visitor's IP address beside the time. The privacy page says we don't.
+  "observability": { "enabled": false },
+  "main": "./functions/index.js",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/waitlist"]
+  },
+  "durable_objects": { "bindings": [{ "name": "WAITLIST", "class_name": "Waitlist" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Waitlist"] }],
+  // Ten joins a minute from one address.
+  "ratelimits": [{ "name": "DOOR", "namespace_id": "90621", "simple": { "limit": 10, "period": 60 } }],
+  "routes": [{ "pattern": "elpis.vestapowered.in", "zone_name": "vestapowered.in", "custom_domain": true }]
+}

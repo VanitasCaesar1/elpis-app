@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { emptyWaitlist } from '../../scripts/d1.js'
-import { onRequestPost, onRequest } from './waitlist.js'
+import { emptyWaitlist } from '../../scripts/list.js'
+import { door, onRequestPost, onRequest } from './waitlist.js'
+import worker from '../worker.js'
 
 const emails = list => list.rows().map(row => row.email)
 const post = (body, env, type = 'json') => {
@@ -106,14 +107,12 @@ test('no database bound answers 500 as JSON and a redirect for a form', async ()
 })
 
 test('a database that fails answers 503, or a redirect for a form', async () => {
-  const failing = run => ({ prepare: () => ({ bind: () => ({ run }) }) })
-  for (const run of [async () => { throw new Error('D1_ERROR: no such table') }, async () => ({ success: false })]) {
-    const a = await post({ email: 'a@b.co' }, { WAITLIST: failing(run) })
-    assert.equal(a.status, 503)
-    assert.equal((await a.json()).ok, false)
-    const b = await post({ email: 'a@b.co' }, { WAITLIST: failing(run) }, 'form')
-    assert.equal(b.headers.get('location'), '/?wl=down#wl-down')
-  }
+  const WAITLIST = { getByName: () => ({ join: async () => { throw new Error('too many requests') } }) }
+  const a = await post({ email: 'a@b.co' }, { WAITLIST })
+  assert.equal(a.status, 503)
+  assert.equal((await a.json()).ok, false)
+  const b = await post({ email: 'a@b.co' }, { WAITLIST }, 'form')
+  assert.equal(b.headers.get('location'), '/?wl=down#wl-down')
 })
 
 test('a form post with a bad email goes back to the page', async () => {
@@ -163,4 +162,37 @@ test('an origin that is null or not a URL is refused', async () => {
     assert.equal((await onRequestPost({ request, env: { WAITLIST } })).status, 400)
   }
   assert.equal(WAITLIST.rows().length, 0)
+})
+
+test('too many from one address are turned away and not kept', async () => {
+  const WAITLIST = emptyWaitlist(), asked = []
+  const DOOR = { limit: async ({ key }) => { asked.push(key); return { success: asked.filter(k => k === key).length <= 1 } } }
+  const join = (email, ip, type = 'application/json') => onRequestPost({ env: { WAITLIST, DOOR }, request: new Request('https://elpis.example/api/waitlist', {
+    method: 'POST', headers: { 'content-type': type, 'cf-connecting-ip': ip }, body: type === 'application/json' ? JSON.stringify({ email }) : `email=${email}`,
+  }) })
+  assert.equal((await join('a@x.co', '203.0.113.1')).status, 200)
+  const refused = await join('b@x.co', '203.0.113.1')
+  assert.equal(refused.status, 429)
+  assert.match((await refused.json()).error, /in a minute/)
+  assert.equal((await join('c@x.co', '203.0.113.1', 'application/x-www-form-urlencoded')).headers.get('location'), '/?wl=down#wl-down')
+  assert.equal((await join('d@x.co', '203.0.113.2')).status, 200)
+  assert.deepEqual(emails(WAITLIST).sort(), ['a@x.co', 'd@x.co'])
+})
+
+test('every address of one IPv6 home counts as one', () => {
+  for (const ip of ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::9', '2001:0db8:0001:0002:ffff::']) assert.equal(door(ip), '2001:db8:1:2', ip)
+  assert.equal(door('2001:db8::1'), '2001:db8:0:0')
+  assert.equal(door('::1'), '0:0:0:0')
+  assert.notEqual(door('2001:db8:1:3::9'), door('2001:db8:1:2::9'))
+  assert.equal(door('203.0.113.9'), '203.0.113.9')
+})
+
+test('the Worker answers the waitlist and leaves the rest to the files', async () => {
+  const WAITLIST = emptyWaitlist(), files = [], ASSETS = { fetch: request => { files.push(new URL(request.url).pathname); return new Response('a file') } }
+  const go = (path, init) => worker.fetch(new Request(`https://elpis.example${path}`, init), { WAITLIST, ASSETS })
+  assert.equal((await go('/api/waitlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"email":"w@x.co"}' })).status, 200)
+  assert.deepEqual(emails(WAITLIST), ['w@x.co'])
+  assert.equal((await go('/api/waitlist')).status, 405)
+  assert.equal(await (await go('/privacy')).text(), 'a file')
+  assert.deepEqual(files, ['/privacy'])
 })

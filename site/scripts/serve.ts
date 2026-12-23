@@ -1,9 +1,9 @@
-// The built site as Cloudflare Pages would serve it: _headers applied, clean URLs, the 404 page,
+// The built site as Cloudflare would serve it: _headers applied, clean URLs, the 404 page,
 // and /api/waitlist answered by the real function with a list that lives only while this runs.
 //   bun scripts/serve.ts [port] [built folder]
 import { join, resolve } from 'node:path'
-import { onRequest, onRequestPost } from '../functions/api/waitlist.js'
-import { emptyWaitlist } from './d1.js'
+import worker from '../functions/worker.js'
+import { emptyWaitlist } from './list.js'
 
 const port = Number(process.argv[2] ?? 4321)
 const root = resolve(process.argv[3] ?? join(import.meta.dir, '../dist'))
@@ -48,11 +48,10 @@ function dress({ pathname, origin }: URL, response: Response): Response {
   return response
 }
 
-const env = { WAITLIST: emptyWaitlist() }
-
 async function file(path: string): Promise<Response> {
-  if (path.endsWith('.html')) {
-    return new Response(null, { status: 308, headers: { location: path.replace(/(index)?\.html$/, '') || '/' } })
+  const hasSlash = path.length > 1 && path.endsWith('/') && await Bun.file(join(root, `${path.slice(0, -1)}.html`)).exists()
+  if (hasSlash || path.endsWith('.html')) {
+    return new Response(null, { status: 307, headers: { location: path.replace(/(index)?\.html$|\/$/, '') || '/' } })
   }
   const wanted = join(root, path.endsWith('/') ? `${path}index.html` : path)
   if (wanted.startsWith(`${root}/`) && path !== '/_headers') {
@@ -64,15 +63,19 @@ async function file(path: string): Promise<Response> {
   return new Response(Bun.file(join(root, '404.html')), { status: 404 })
 }
 
+const env = {
+  WAITLIST: emptyWaitlist(),
+  ASSETS: {
+    async fetch(request: Request) {
+      const url = new URL(request.url)
+      return dress(url, await file(decodeURIComponent(url.pathname)))
+    },
+  },
+}
+
 Bun.serve({
   port,
   hostname: '127.0.0.1',
-  async fetch(request) {
-    const url = new URL(request.url), path = decodeURIComponent(url.pathname)
-    if (path === '/api/waitlist') {
-      return request.method === 'POST' ? onRequestPost({ request, env }) : onRequest()
-    }
-    return dress(url, await file(path))
-  },
+  fetch: request => worker.fetch(request, env),
 })
 console.log(`http://127.0.0.1:${port} serving ${root}`)
