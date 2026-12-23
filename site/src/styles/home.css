@@ -94,7 +94,8 @@ header::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; 
 
 /* ---- with the film ---- */
 .stage { display: none }
-:root:is(.is-moving, .is-still) {
+/* When the page's length changes, stage/reader.ts keeps the visitor's place. Chrome and Firefox do that by themselves too, and once is enough. */
+:root:is(.is-moving, .is-still) { overflow-anchor: none;
   & .stage { display: block; position: fixed; inset: 0; z-index: 0; height: 100lvh; overflow: hidden }
   & .beat { pointer-events: none }
   & .poster { position: fixed; inset: 0; z-index: -1; visibility: hidden }
