@@ -10,8 +10,8 @@ import { chromium, type Page } from 'playwright'
 const site = join(import.meta.dirname, '..'), port = 4300 + Math.floor(Math.random() * 90), url = `http://localhost:${port}`
 const server = Bun.spawn(['bun', 'scripts/serve.ts', String(port)], { cwd: site, stdout: 'ignore' })
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-features=WebContentsForceDark', '--blink-settings=forceDarkModeEnabled=true'] })
-// It does so when the visitor's system is dark.
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }), scale = await browser.newPage()
+// It does so when the visitor's system is dark. With less motion the page doesn't write in its bar by itself, which fills it with her light.
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' }), scale = await browser.newPage()
 
 /** How light a spot is really painted, 0 to 255: asked of a picture, because styles don't tell what the browser did to them. */
 async function light(on: Page, x: number, y: number) {
