@@ -17,3 +17,8 @@ test('nothing gets out of a live screen', () => {
   // With allow-same-origin beside allow-scripts it could take off its own sandbox.
   expect(policy).toMatch(/sandbox allow-scripts allow-forms$/)
 })
+
+test('Cloudflare adds nothing to a page, and what is kept for longer says so once', () => {
+  expect(under('/*')).toContain('no-transform')
+  for (const path of ['/_astro/*', '/film/*', '/fonts/*']) expect(under(path)).toMatch(/! Cache-Control\n {2}Cache-Control: public, max-age=\d+/)
+})

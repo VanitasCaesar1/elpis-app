@@ -10,7 +10,7 @@ You need [Bun](https://bun.sh) and Node 22.23.4 or newer. `bun install`, then:
 | `bun run check` | Checks the types. |
 | `bun run test` | Checks the waitlist's function, the ask bar, the phone, Persona and what shuts the apps in. |
 | `bun run test:page` | Builds the page and uses it as a visitor would, in Playwright's WebKit, silently. The first time, run `bunx playwright install webkit`. |
-| `bun run build && bun run preview` | Serves the built page as Cloudflare Pages would, headers and waitlist included. |
+| `bun run build && bun run preview` | Serves the built page as Cloudflare would, headers and waitlist included. |
 
 | Path | What |
 | --- | --- |
@@ -20,7 +20,8 @@ You need [Bun](https://bun.sh) and Node 22.23.4 or newer. `bun install`, then:
 | `src/phone/` | The live phone: the tab bar and chat, and the apps, each in a sandboxed frame. |
 | `src/persona/` | Persona, drawn on a canvas. |
 | `src/parts/` | What belongs to one place on the page: the bar you write in, the very large tab bar, the waitlist form. |
-| `functions/api/waitlist.js` | Takes an email address and keeps it with the time, nothing else, in the table `waitlist.sql` makes. |
+| `functions/api/waitlist.js` | Takes an email address and keeps it with the time, nothing else. |
+| `functions/index.js` | What Cloudflare runs: the files, the waitlist and the small database it is kept in. |
 | `public/_headers` | The Content-Security-Policy, the caching, and what keeps the apps shut in. |
 | `scripts/card.ts` | Takes `public/og.jpg`, the picture a link to the site shows, from the built page. |
 
@@ -38,13 +39,12 @@ bun scripts/film.ts <folder with land/ and port/>
 
 ## Putting it online
 
-It isn't online yet. It is made for Cloudflare Pages:
+It is at [elpis.vestapowered.in](https://elpis.vestapowered.in), run by Cloudflare as a Worker with the built files beside it. `wrangler.jsonc` holds the domain, the waitlist and its limit of ten joins a minute from one address. Signed in to the Cloudflare account that has the domain, this builds the site and puts it online:
 
-1. `wrangler d1 create elpis-waitlist`, and put the id in `wrangler.toml`.
-2. `wrangler d1 execute elpis-waitlist --remote --file waitlist.sql` makes the waitlist's table.
-3. `bun run build && wrangler pages deploy --branch main`. From any other branch it only makes a preview.
-4. Give the project the domain in `astro.config.mjs`, and send its `pages.dev` address there with a Bulk Redirect. Turn on subpath matching, include subdomains and preserve query string, or the waitlist can still be reached there without the next step's limit.
-5. Add a rate limiting rule for the path `/api/waitlist`: a few requests in 10 seconds from one address are plenty.
-6. Make sure the address on the privacy page reaches someone.
+```sh
+bun run deploy
+```
 
-`wrangler d1 execute elpis-waitlist --remote --command "SELECT * FROM waitlist ORDER BY at"` shows who has joined, and `"DELETE FROM waitlist WHERE email = lower('…')"` takes someone off it.
+If that isn't wrangler's usual login, add `--profile` and the login's name. To put the site somewhere else, change the address in `wrangler.jsonc`, `astro.config.mjs`, `public/` and `scripts/serve.ts`.
+
+To see who has joined, open Durable Objects in Cloudflare's dashboard, then `elpis-site_Waitlist`, then Data Studio, and give it the name `everyone`. There, `SELECT * FROM waitlist ORDER BY at` shows them all and `DELETE FROM waitlist WHERE email = lower('…')` takes someone off.

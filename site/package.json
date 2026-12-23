@@ -7,6 +7,7 @@
     "dev": "bun run screens && astro dev",
     "build": "bun run screens && astro build",
     "preview": "bun scripts/serve.ts",
+    "deploy": "bun run build && bunx wrangler@4.177.0 deploy",
     "check": "bun run screens && astro check",
     "test": "bun run screens && node --test functions/api/*.test.mjs && bun test tests",
     "test:page": "bun run build && bun tests/page.check.ts"

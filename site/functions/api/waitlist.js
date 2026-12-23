@@ -1,11 +1,12 @@
-// Cloudflare Pages Function: POST /api/waitlist
+// POST /api/waitlist, called by ../worker.js.
 // Keeps an email address and the time it joined, nothing else. No IP, no user agent.
-// D1 binding: WAITLIST, with the table in waitlist.sql.
+// Bindings: WAITLIST, the Durable Object in ../index.js that keeps the list, and DOOR, the limit on how often one address may join.
 // The form's script imports cleanEmail and MSG too, so both ends judge and word things the same way.
 
 const MAX_BODY = 4096
 const MAX_EMAIL = 254
-const ADD = 'INSERT INTO waitlist (email, at) VALUES (?, ?) ON CONFLICT (email) DO NOTHING'
+export const TABLE = 'CREATE TABLE IF NOT EXISTS waitlist (email TEXT PRIMARY KEY, at TEXT NOT NULL) WITHOUT ROWID'
+export const ADD = 'INSERT INTO waitlist (email, at) VALUES (?, ?) ON CONFLICT (email) DO NOTHING'
 const SHAPE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/
 
 export const MSG = {
@@ -13,9 +14,10 @@ export const MSG = {
   send: 'Send an email address.',
   down: 'That didn’t go through. Try again in a minute.',
   setup: 'The waitlist isn’t set up yet.',
+  busy: 'That’s a lot at once. Try again in a minute.',
 }
-const STATUS = { bad: 400, send: 400, down: 503, setup: 500 }
-const SHOWN = { bad: 'bad', send: 'bad', down: 'down', setup: 'down' }
+const STATUS = { bad: 400, send: 400, down: 503, setup: 500, busy: 429 }
+const SHOWN = { bad: 'bad', send: 'bad', down: 'down', setup: 'down', busy: 'down' }
 
 const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { ...headers, ...extra } })
@@ -68,6 +70,14 @@ function isForeign(request) {
   }
 }
 
+/** Who is asking, for the limit only. An IPv6 home has a whole /64 of addresses, so its first half counts. */
+export function door(ip) {
+  if (!ip.includes(':')) return ip
+  const [head, tail] = ip.split('::'), groups = head ? head.split(':') : []
+  if (tail !== undefined) groups.push(...Array(Math.max(0, 8 - groups.length - (tail ? tail.split(':').length : 0))).fill('0'), ...(tail ? tail.split(':') : []))
+  return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(':')
+}
+
 export async function onRequestPost({ request, env }) {
   if (isForeign(request)) return fail('send', false)
 
@@ -90,8 +100,9 @@ export async function onRequestPost({ request, env }) {
   if (!env?.WAITLIST) return fail('setup', form)
 
   try {
-    const { success } = await env.WAITLIST.prepare(ADD).bind(email, new Date().toISOString()).run()
-    return success ? ok() : fail('down', form)
+    if (env.DOOR && !(await env.DOOR.limit({ key: door(request.headers.get('cf-connecting-ip') ?? '') })).success) return fail('busy', form)
+    await env.WAITLIST.getByName('everyone').join(email, new Date().toISOString())
+    return ok()
   } catch {
     return fail('down', form)
   }

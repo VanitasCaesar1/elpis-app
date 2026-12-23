@@ -45,5 +45,9 @@ const image = new URL('/og.jpg', Astro.site).href
   <body>
     <a class="skip" href="#main">Skip to the content</a>
     <slot />
+    <script>
+    // The domain also answers without https, where the film can't play and an address would travel unsealed.
+    if (location.origin === import.meta.env.SITE.replace('https:', 'http:')) location.protocol = 'https:'
+  </script>
   </body>
 </html>
