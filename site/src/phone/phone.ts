@@ -1,12 +1,12 @@
 // One of the recorded apps, running: the phone's screen as the app draws it, at 390 by 844 CSS px.
 import './phone.css'
 import APPS from './apps.json'
-import { applied, change, offers, read, start, undone, type ChangeId, type State } from './changes.ts'
+import { applied, change, offers, read, start, undone, lacking, type ChangeId, type State } from './changes.ts'
 import { HER, placeDock, placeTabs } from './dock.ts'
 import { Face } from './face.ts'
 import { project, type Quad } from './homography.ts'
 import { isOn } from './isOn.ts'
-import { Screens } from './screens.ts'
+import { Screens, type Change } from './screens.ts'
 import { animator, Spring } from './spring.ts'
 import { STATUS } from './status.ts'
 import { TabBar } from './tabbar.ts'
@@ -49,6 +49,8 @@ export class Phone {
   private awake = false
   private isAsking = false
   private isThinking = false
+  /** What was asked for beside the phone while she was at something else. */
+  private due: (() => void) | null = null
   private readonly walk = new Spring(0, 0.62)
   private readonly tabs = new Spring(1, 0.26)
   private readonly glow = new Spring(0.24, 0.55)
@@ -132,6 +134,7 @@ export class Phone {
     // What was asked for at the last place isn't for this one.
     clearTimeout(this.thinkTimer)
     this.isThinking = false
+    this.due = null
     this.hideToast()
     this.closeBar()
     const { extra, order } = this.app, { dark } = this.state
@@ -154,26 +157,36 @@ export class Phone {
     this.emit('tab', tab)
   }
 
-  /** One of the prepared changes: 'dark', 'light', 'first' or 'twinkle'. Or 'undo', for the last one. */
-  ask(id: string) {
+  /** Changes some of the app's data, as if it had been done on its screens. */
+  set(change: Change) { this.screens.set(change) }
+
+  /** One of the prepared changes: 'dark', 'light', 'first' or 'twinkle'. Or 'undo', for the last one. `isTold` is false when whoever asks says so themselves. */
+  ask(id: string, isTold = true) {
+    if (this.isThinking) { this.due = () => this.ask(id, isTold); return }
     const prepared = PREPARED.find(x => x === id)
-    if (prepared) this.make(prepared)
-    else if (id === 'undo' && !this.isThinking) {
+    if (prepared) this.make(prepared, undefined, isTold)
+    else if (id === 'undo') {
       this.closeBar()
-      this.undo()
+      this.undo(isTold)
     }
   }
 
-  /** Takes a tab that was added out again, and undoes whatever was changed after it. */
-  without(tab: string) {
-    if (this.isThinking) return
+  /** Takes a tab that was added out again, and leaves whatever else was changed as it is. */
+  without(tab: string, isTold = true) {
+    if (this.isThinking) { this.due = () => this.without(tab, isTold); return }
+    if (!this.has(tab)) return
     this.closeBar()
-    while (this.has(tab) && this.state.past.length) this.undo()
+    this.state = lacking(this.state, tab)
+    this.before.push(this.tab)
+    this.wear(this.tab === tab ? this.before.findLast(t => this.has(t)) : this.tab)
+    if (isTold) this.toast('Put back as it was', false)
+    else this.hideToast()
+    this.emit('change', 'undo')
   }
 
   on(event: PhoneEvent, fn: (detail: string) => void) { this.listeners[event].push(fn) }
 
-  private make(id: ChangeId, tab?: string) {
+  private make(id: ChangeId, tab?: string, isTold = true) {
     if (this.isThinking) return
     const next = change(this.app, this.state, id, tab)
     if (!next) {
@@ -185,17 +198,18 @@ export class Phone {
       this.before.push(this.tab)
       this.state = applied(this.state, next.look)
       this.wear(next.open)
-      this.toast(next.done, true)
+      if (isTold) this.toast(next.done, true)
       this.emit('change', id)
     })
   }
 
-  private undo() {
+  private undo(isTold = true) {
     const last = undone(this.state)
     if (!last) return
     this.state = last
     this.wear(this.before.pop())
-    this.toast('Put back as it was', false)
+    if (isTold) this.toast('Put back as it was', false)
+    else this.hideToast()
     this.emit('change', 'undo')
   }
 
@@ -212,6 +226,9 @@ export class Phone {
       this.closeBar()
       then()
       this.feel('happy', 1400)
+      const { due } = this
+      this.due = null
+      due?.()
     }, THINKS)
   }
 

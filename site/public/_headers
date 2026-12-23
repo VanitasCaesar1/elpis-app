@@ -26,7 +26,7 @@
   ! Cache-Control
   Cache-Control: public, max-age=86400
 
-/film/*
+/screens/*
   ! Cache-Control
   Cache-Control: public, max-age=604800
 

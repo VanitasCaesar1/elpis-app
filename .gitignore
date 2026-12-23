@@ -41,8 +41,6 @@ site/.wrangler/
 site/public/live/
 site/src/phone/apps.json
 
-# The film: its bundle
-film/dist/
 
 # Design references (never committed)
 .reference/

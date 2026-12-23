@@ -20,5 +20,5 @@ test('nothing gets out of a live screen', () => {
 
 test('Cloudflare adds nothing to a page, and what is kept for longer says so once', () => {
   expect(under('/*')).toContain('no-transform')
-  for (const path of ['/_astro/*', '/film/*', '/fonts/*']) expect(under(path)).toMatch(/! Cache-Control\n {2}Cache-Control: public, max-age=\d+/)
+  for (const path of ['/_astro/*', '/screens/*', '/fonts/*']) expect(under(path)).toMatch(/! Cache-Control\n {2}Cache-Control: public, max-age=\d+/)
 })

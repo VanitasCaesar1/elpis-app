@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "screens": "bun scripts/screens.ts",
+    "shots": "bun run screens && bun scripts/shots.ts",
     "dev": "bun run screens && astro dev",
     "build": "bun run screens && astro build",
     "preview": "bun scripts/serve.ts",
@@ -13,6 +14,16 @@
     "test:dark": "bun run build && bun tests/dark.check.ts",
     "test:page": "bun run build && bun tests/page.check.ts"
   },
-  "dependencies": { "astro": "7.5.3" },
-  "devDependencies": { "@astrojs/check": "0.9.12", "@types/bun": "1.5.0", "playwright": "1.65.0", "typescript": "6.0.3" }
+  "dependencies": {
+    "astro": "7.5.3",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/bun": "1.5.0",
+    "@types/three": "0.188.0",
+    "playwright": "1.65.0",
+    "sharp": "0.35.6",
+    "typescript": "6.0.3"
+  }
 }

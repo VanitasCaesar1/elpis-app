@@ -1,0 +1,19 @@
+---
+// One stop on the way down the page. Without script it is a plain band of its colour with a picture of the phone in it.
+import { WORLDS, type WorldId } from '../live/worlds.ts'
+
+interface Props {
+  world: WorldId
+  id: string
+  /** How the phone is held here, in radians. Without it there is no phone. */
+  tilt?: [rx: number, ry: number, rz: number]
+  class?: string
+}
+const { world, id, tilt, class: kind } = Astro.props, { bg, fg, pop, on, picture } = WORLDS[world]
+---
+<section class:list={['stop', kind]} id={id} data-world={world} style={`--bg0:${bg};--fg0:${fg};--pop0:${pop};--on0:${on}`}>
+  <div class="pin">
+    <slot />
+    {tilt && <div class="slot" data-rx={tilt[0]} data-ry={tilt[1]} data-rz={tilt[2]}><img src={`/screens/${picture}.webp`} width="975" height="2110" alt="" loading={id === 'top' ? 'eager' : 'lazy'}></div>}
+  </div>
+</section>
