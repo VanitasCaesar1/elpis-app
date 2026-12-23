@@ -168,7 +168,7 @@ export function createBrain(stage: Stage, options: { store: Store }) {
     const i = a.ui.tabs.findIndex((t) => t.id === id)
     const t = a.ui.tabs[i]
     const opened = a.opens[id] ?? 0
-    if (a.job || !t || i < 1 || opened < 4 || a.ui.tabs.slice(0, i).some((x) => (a.opens[x.id] || 0) >= opened)) return
+    if (a.job || !t || i < 1 || opened < 3 || a.ui.tabs.slice(0, i).some((x) => (a.opens[x.id] || 0) >= opened)) return
     nudge(`You open ${t.name} the most. Put it first?`, 'Put it first', 'first' + id, () => {
       const at = a.ui.tabs.findIndex((x) => x.id === id)
       if (at < 0) return
