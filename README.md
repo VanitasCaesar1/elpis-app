@@ -5,73 +5,71 @@
 <h1 align="center">Elpis</h1>
 
 <p align="center">
-  An iPhone app that starts empty and turns into the app you ask for.
+  An iPhone app that builds the apps you ask for.
 </p>
 
-You tell Persona, the face in the corner of the tab bar, what you need: to learn guitar, to run a 5K, to keep the basil alive. Elpis becomes that app, with its own screens, look and tabs. Ask again and it changes.
+When you first open Elpis, it's empty. You tell Persona, the face in the corner of the tab bar, what you need, such as learning guitar, running a 5K or keeping your basil alive. Elpis then builds you an app for it, with its own screens, tabs and look. You can ask for changes at any time.
 
-- **Made while you watch.** Up to two questions, then two or three screens. A first app takes about a minute and a half.
-- **Changed by asking.** Say what's missing and the screen is drawn again around what you already put in it. Undo takes back the last eight changes.
-- **It notices.** Do the same thing three times in a row and it offers you one button for it. Open one screen the most and it offers to put that first.
-- **As many apps as you like.** They live side by side, and you pick one from their cards.
-- **Kept on the phone.** There is no Elpis account and no Elpis server. Claude, made by Anthropic, plans and draws the screens; [what it is sent](site/src/pages/privacy.astro) is written out on the site.
-- **Shut in.** A made screen can't reach the internet, the camera, the microphone or your other apps.
+- **You can watch it being built.** Elpis asks you up to two questions, then builds two or three screens. The first version takes about a minute and a half.
+- **You change an app by asking.** Tell Persona what's missing and Elpis redraws the screen, keeping what you've already put in it. You can undo the last eight changes to each app.
+- **It notices your habits.** If you do the same thing three times in a row, Elpis offers to make a button for it. If you keep opening one screen more than the ones before it, it offers to move that screen to the front.
+- **You can have as many apps as you like.** They all live inside Elpis, and you can switch between them.
+- **Your data is stored on your iPhone.** Elpis has no accounts and no server of its own. It uses Claude, an AI model made by Anthropic, to plan and build the screens. When you ask for something, your message and everything in the app you're using are sent to Claude. The [privacy page](https://elpis.vestapowered.in/privacy) lists everything that is sent.
+- **The apps are sandboxed.** They can't use the internet, the camera or the microphone, and they can't access your other apps.
 
-Elpis runs on iPhones with iOS 18.4 or newer. It isn't in the App Store yet, and Android isn't ready.
+You need an iPhone with iOS 18.4 or newer. Elpis isn't in the App Store yet, and there's no Android version yet. You can try four example apps on [the website](https://elpis.vestapowered.in).
 
 ## Run it
 
-You need a Mac with Xcode 27, [Bun](https://bun.sh), an Apple developer team and an Anthropic API key. Installing also makes the native bindings. The dev server opens Elpis in a simulator when you press `i` in it.
+You need a Mac with Xcode 27, [Bun](https://bun.sh), an Apple developer team and an Anthropic API key. These commands install the packages, generate the native bindings and start the dev server. Press `i` in the dev server to open Elpis in a simulator.
 
 ```sh
 bun install
 bun run start
 ```
 
-On an iPhone, without the dev server:
+To install Elpis on an iPhone, first open `ios/NitroUI.xcodeproj` and set your own team and bundle identifier on the **NitroUI** target. Then run this command, which installs a version that works without the dev server. Replace `<UDID>` with your iPhone's identifier, which Xcode shows under Window > Devices and Simulators.
 
 ```sh
 bun run ios --device <UDID> --release
 ```
 
-To sign it yourself, choose your team and a bundle identifier of your own for the **NitroUI** target in `ios/NitroUI.xcodeproj`.
-
-The key is never part of a build. Put it in your Mac's Keychain once (the first command asks for it and doesn't show it), then hand it to each phone, which keeps it in its own Keychain:
+Your Anthropic API key is never included in a build. The first command below saves it in your Mac's Keychain, and you only need to run it once. It asks for the key and doesn't show it as you type. The second command sends the key to a phone or simulator that already has Elpis on it, which stores it in its own Keychain. Run it once for each device.
 
 ```sh
 security add-generic-password -a "$USER" -s elpis-anthropic-key -w
 ./give-key.sh <UDID>
 ```
 
-Elpis stops asking Claude after $50 in all and says so once at $20. The count starts at $5, already spent while Elpis was being made. The numbers are in `src/claude/purse.ts`.
+Elpis limits how much it spends on Claude. It tells you once when the total reaches $20, and it stops sending requests before the total goes over $50. There is no monthly reset, and each phone keeps its own total. The total starts at $5 instead of zero, to include what was spent while Elpis was being made. You can change all three numbers in `src/claude/purse.ts`.
 
-## What is where
+## Project structure
 
-| Path | What |
+| Path | What's in it |
 | --- | --- |
-| `src/brain/` | What Elpis knows: the apps, the talk, undo, what you did, and when to offer a change. |
-| `src/claude/` | The prompts, the requests to Claude, and the purse that counts what they cost. |
-| `src/stage/`, `src/ui/` | Everything on screen, drawn with [NitroUI](https://github.com/margelo/nitro-ui): the dock, the chat, the cards, the making. |
-| `Modules/Face` | Persona, as a native view. |
-| `Modules/Kit` | Fields, icons, haptics, the Keychain and other native parts. |
-| `Modules/Page` | The web view a made screen runs in, and the rules that shut it in. |
-| `site/` | The website, with its own [notes](site/README.md). |
-| `ios/`, `android/` | The native projects. Android is still NitroUI's template. |
+| `src/brain/` | Everything Elpis remembers: your apps, your messages, the undo history and what you did. It also decides when to suggest a change. |
+| `src/claude/` | The prompts, the requests to Claude and the spending limit. |
+| `src/stage/`, `src/ui/` | The interface, built with [NitroUI](https://github.com/margelo/nitro-ui): the tab bar, the chat, the app cards and the animation you see while an app is being built. |
+| `Modules/Face` | Persona, drawn as a native view. |
+| `Modules/Kit` | Text fields, icons, haptics, Keychain access and other native code. |
+| `Modules/Page` | The web view that the built screens run in, and the rules that sandbox it. |
+| `site/` | The website, which has its own [README](site/README.md). |
+| `ios/`, `android/` | The native projects. The Android one is still the unchanged NitroUI template. |
 
-## Check it
+## Tests
 
-| Command | What it checks |
+| Command | What it tests |
 | --- | --- |
-| `bun run typecheck` | Types. |
-| `bun run test` | The brain, the requests to Claude, the purse and the rules for made screens. It asks Claude nothing. |
-| `Modules/Page/tests/run.sh` | Attacks the web view made screens run in, on macOS. |
-| `bun Modules/Page/tests/check.mjs` | Every recorded screen, in WebKit. Install `site/` first. |
-| `./bench.sh <UDID>` | How smoothly it runs on a phone, as an app of its own beside the real one. |
+| `bun run typecheck` | The TypeScript types. |
+| `bun run test` | What Elpis remembers, the requests to Claude, the spending limit and the rules for built screens. It never calls Claude. |
+| `Modules/Page/tests/run.sh` | The sandbox. The test runs on macOS and tries to break out of the web view. |
+| `bun Modules/Page/tests/check.mjs` | Whether the saved example screens still work in WebKit. The first time, run `bun install` and `bunx playwright install webkit` in `site/`. |
+| `./bench.sh <UDID>` | How smoothly Elpis runs on a phone. It installs a separate copy of the app, so your own isn't touched. |
 
 ## Thanks
 
-Persona comes from [persona](https://github.com/VanitasCaesar1/persona), and the tab bar grew out of [tabcn](https://github.com/VanitasCaesar1/tabcn). `ios/` and `android/` began as NitroUI's template ([MIT](licences/NitroUI.txt)). The type is [Archivo](https://github.com/Omnibus-Type/Archivo) and [IBM Plex Mono](https://github.com/IBM/plex), both under the SIL Open Font License; their licences are in `site/public/fonts/`.
+Persona comes from the [persona](https://github.com/VanitasCaesar1/persona) project, and the tab bar is based on [tabcn](https://github.com/VanitasCaesar1/tabcn). `ios/` and `android/` started from the NitroUI template ([MIT](licences/NitroUI.txt)). The fonts are [Archivo](https://github.com/Omnibus-Type/Archivo) and [IBM Plex Mono](https://github.com/IBM/plex).
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Chakravarthi Chintapatla. The two typefaces keep their own licence, the SIL Open Font License.
+[MIT](LICENSE) © 2026 Chakravarthi Chintapatla. The two fonts are under the SIL Open Font License, and their licences are in `site/public/fonts/`.
