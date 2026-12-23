@@ -377,7 +377,7 @@ export class Show {
   private listen() {
     const { stage, glass } = this
     let frame = 0
-    let place = this.place()
+    let place = this.place(), noted = scrollY
     // While the window is changing, where they were before counts.
     const isSame = () => this.w === stage.clientWidth && this.h === stage.clientHeight
     const settle = () => {
@@ -385,6 +385,7 @@ export class Show {
       // Turned on its side the window scrolls by itself, and is put back below.
       if (!isSame() || this.isClose) return
       place = this.place()
+      noted = scrollY
       this.arrive(this.find())
       this.hold()
     }
@@ -395,7 +396,10 @@ export class Show {
     }, { passive: true })
     new ResizeObserver(() => requestAnimationFrame(() => {
       if (isSame()) return
-      this.keep(place)
+      // On a busy page someone may have gone on before that was noted: they stay where they went. At the very end it may be the window that moved them.
+      if (Math.abs(scrollY - noted) < innerHeight || scrollY > root.scrollHeight - innerHeight - 4) this.keep(place)
+      place = this.place()
+      noted = scrollY
       this.measure()
       if (!this.isClose) this.arrive(this.find())
       this.hold(true)

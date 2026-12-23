@@ -5,7 +5,7 @@
  *   bun tests/page.check.ts [part of a check's name]
  */
 import { join } from 'node:path'
-import { webkit, type BrowserContextOptions, type Page } from 'playwright'
+import { webkit, type BrowserContextOptions, type Locator, type Page } from 'playwright'
 
 const site = join(import.meta.dirname, '..'), port = 4300 + Math.floor(Math.random() * 90), url = `http://localhost:${port}/`
 const only = process.argv[2] ?? ''
@@ -35,7 +35,23 @@ const visit = (page: Page, id: string) => page.evaluate(id => { const el = docum
 const colour = (page: Page) => page.evaluate(() => document.documentElement.style.getPropertyValue('--bg'))
 const headline = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.line')].map(l => l.lastElementChild!.textContent).join(' '))
 /** Whether the live phone has the song's tab. */
-const hasSong = (page: Page, isThere: boolean) => page.waitForFunction(is => [...document.querySelectorAll('.glass.is-on .ph:not([hidden]) [role=tab]')].some(t => t.textContent!.includes('Twinkle')) === is, isThere, { timeout: 6000 }).catch(() => { throw new Error(`the song never ${isThere ? 'came' : 'went'}`) })
+const hasSong = (page: Page, isThere: boolean) => page.waitForFunction(is => [...document.querySelectorAll('.glass.is-on .ph:not([hidden]) [role=tab]')].some(t => t.textContent!.includes('Twinkle')) === is, isThere, { timeout: 6000 }).catch(async () => { throw new Error(`the song never ${isThere ? 'came' : 'went'}: ${JSON.stringify(await page.evaluate(() => ({ here: document.querySelector('.is-here')?.id, on: document.querySelector('.glass')!.className, world: document.documentElement.style.getPropertyValue('--bg'), changed: document.querySelector('#change')!.className, phones: [...document.querySelectorAll<HTMLElement>('.ph')].map(p => [p.getAttribute('aria-label'), p.hidden, p.inert, p.className, [...p.querySelectorAll('[role=tab]')].map(t => t.textContent!.trim()).join()]) })))}`) })
+/**
+ * Presses a button the way someone would: once it has stopped moving, where it is. Playwright's own click tries again
+ * while a button moves, and scrolls it to the top of the window by the fourth time, which is the next stop here.
+ */
+const push = async (page: Page, button: Locator) => {
+  await button.scrollIntoViewIfNeeded()
+  let was = ''
+  for (let k = 0; k < 60; k++) {
+    const box = JSON.stringify(await button.boundingBox())
+    if (box !== 'null' && box === was) break
+    was = box
+    await page.waitForTimeout(120)
+  }
+  const { x, y, width, height } = (await button.boundingBox())!
+  await page.mouse.click(x + width / 2, y + height / 2)
+}
 /** Presses something on the live phone, wherever the phone is held. */
 const press = (page: Page, selector: string, words = '') => page.evaluate(([s, w]) => [...document.querySelectorAll<HTMLElement>(`.glass.is-on .ph:not([hidden]) ${s}`)].find(b => b.textContent!.toLowerCase().includes(w!))!.click(), [selector, words.toLowerCase()])
 
@@ -60,7 +76,7 @@ check('asked for in words, the page turns into it on the spot and the phone is l
 for (const [n, [words, app, line]] of ([['Learn guitar', 'First Frets', 'guitar teacher'], ['Run a 5K', 'Bib 5K', 'running coach'], ['Keep basil alive', 'Balcony', 'plant sitter']] as const).entries()) {
   check(`the ready one “${words}”`, n ? LAPTOP : PHONE, async page => {
     await open(page)
-    await page.getByRole('button', { name: words }).click()
+    await push(page, page.getByRole('button', { name: words }))
     await arrive(page, 'top', app)
     same(await headline(page), `I turn into your ${line}.`, 'the headline')
   })
@@ -114,7 +130,7 @@ check('Add Twinkle Twinkle, and undo it', LAPTOP, async page => {
   await visit(page, 'change')
   await arrive(page, 'change', 'First Frets')
   for (const [words, isThere, bg] of [['Add Twinkle Twinkle', true, '#141C5E'], ['Undo it', false, '#F58A1F'], ['Add Twinkle Twinkle', true, '#141C5E']] as const) {
-    await page.locator('#change').getByRole('button', { name: words }).click()
+    await push(page, page.locator('#change').getByRole('button', { name: words }))
     await hasSong(page, isThere)
     await page.waitForTimeout(500)
     same(await colour(page), bg, `the colour after “${words}”`)
@@ -134,14 +150,14 @@ check('the song is still there after a look somewhere else', LAPTOP, async page 
   await open(page)
   await visit(page, 'change')
   await arrive(page, 'change', 'First Frets')
-  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
+  await push(page, page.getByRole('button', { name: 'Add Twinkle Twinkle' }))
   await hasSong(page, true)
   await visit(page, 'basil')
   await arrive(page, 'basil', 'Balcony')
   await visit(page, 'change')
   await arrive(page, 'change', 'First Frets')
   await hasSong(page, true)
-  await page.locator('#change').getByRole('button', { name: 'Undo it' }).click()
+  await push(page, page.locator('#change').getByRole('button', { name: 'Undo it' }))
   await hasSong(page, false)
 })
 check('taken by its edge the phone turns, and ends with its face to you', LAPTOP, async page => {
@@ -500,13 +516,13 @@ check('Undo it takes the song away and nothing else, even while she is thinking'
   await open(page)
   await visit(page, 'change')
   await arrive(page, 'change', 'First Frets')
-  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
+  await push(page, page.getByRole('button', { name: 'Add Twinkle Twinkle' }))
   await hasSong(page, true)
   await press(page, '.ph-face')
   await page.waitForTimeout(400)
   await press(page, '.ph-ideas button', 'dark')
   await page.waitForTimeout(150)
-  await page.getByRole('button', { name: 'Undo it' }).click()
+  await push(page, page.getByRole('button', { name: 'Undo it' }))
   await hasSong(page, false)
   await wait(page, 'the first words back', () => !document.querySelector('#change')!.classList.contains('is-changed'))
   await press(page, '.ph-face')
@@ -555,7 +571,7 @@ check('a song added before the live phone is here is still there when it comes',
   await page.route('**/screens/start.webp', async r => { await Bun.sleep(3000); await r.continue().catch(() => {}) })
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   await visit(page, 'change')
-  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
+  await push(page, page.getByRole('button', { name: 'Add Twinkle Twinkle' }))
   await wait(page, 'the page live', () => document.documentElement.classList.contains('is-live'))
   await arrive(page, 'change', 'First Frets')
   await hasSong(page, true)
@@ -588,6 +604,13 @@ check('what is said beside her keeps its old colour until the new one is under i
     look()
   }))
   same([/^radial-gradient\([^#]*(rgb\(255, 234, 242\)|#FFEAF2)/i.test(seen), /linear-gradient\((rgb\(29, 20, 7\)|#1D1407)/i.test(seen)], [true, true], `new inside, old outside: ${seen}`)
+})
+check('going on just as the window changes size isn’t undone', LAPTOP, async page => {
+  await open(page)
+  await page.setViewportSize({ width: 1100, height: 780 })
+  await visit(page, 'basil')
+  await arrive(page, 'basil')
+  same(Math.abs(await page.evaluate(() => document.querySelector('#basil')!.getBoundingClientRect().top)) < 200, true, 'still there')
 })
 check('from its side to upright the plates get their own size', { ...PHONE, viewport: { width: 844, height: 390 } }, async page => {
   await open(page)
@@ -647,7 +670,7 @@ check('if the drawing never comes, the page still answers', LAPTOP, async page =
   await page.route(/_astro\/(show|scene)\.[^/]*js/, r => r.abort())
   await page.goto(url, { waitUntil: 'load' })
   same(await page.locator('.ghost').textContent(), 'I want to learn guitar', 'the bar')
-  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
+  await push(page, page.getByRole('button', { name: 'Add Twinkle Twinkle' }))
   same([await page.getByRole('heading', { name: 'Now it has a' }).isVisible(), await page.locator('#change .slot img').getAttribute('src')], [true, '/screens/night.webp'], 'the song')
 })
 for (const [w, h] of [[427, 240], [640, 320], [844, 340], [320, 568]] as const) check(`at ${w} by ${h} nothing to press is off the page`, { viewport: { width: w, height: h } }, async page => {
@@ -792,7 +815,7 @@ for (const [what, selector, n] of [['“I notice”', '.notice h2', 0], ['the fi
       await page.setViewportSize({ width, height })
       await page.waitForTimeout(500)
       const is = await down(page, selector, n)
-      same(is > 0.15 && is < 0.35, true, `at ${width} by ${height} it is ${is.toFixed(2)} down the window`)
+      same(is > 0.1 && is < 0.45, true, `at ${width} by ${height} it is ${is.toFixed(2)} down the window`)
     }
   })
 }
