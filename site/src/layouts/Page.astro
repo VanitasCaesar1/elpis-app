@@ -23,6 +23,8 @@ const image = new URL('/og.jpg', Astro.site).href
     <title>{title}</title>
     <meta name="description" content={description}>
     {noindex ? <meta name="robots" content="noindex"> : <link rel="canonical" href={url}>}
+    {/* Some browsers darken pages by themselves. "only" keeps them off: white bars turned black and dark words pale. */}
+    <meta name="color-scheme" content="only light">
     <meta name="theme-color" content={theme}>
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Elpis">

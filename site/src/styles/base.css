@@ -7,6 +7,7 @@
 @font-face { font-family: 'Archivo Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 551 900; size-adjust: 94.66%; ascent-override: 92.75%; descent-override: 22.18%; line-gap-override: 0% }
 
 :root {
+  color-scheme: only light;
   --stage: #0C0B12;
   --say: #F6F4FA;
   --hush: #A9A5B8;

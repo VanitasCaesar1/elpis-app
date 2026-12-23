@@ -10,6 +10,7 @@
     "deploy": "bun run build && bunx wrangler@4.177.0 deploy",
     "check": "bun run screens && astro check",
     "test": "bun run screens && node --test functions/api/*.test.mjs && bun test tests",
+    "test:dark": "bun run build && bun tests/dark.check.ts",
     "test:page": "bun run build && bun tests/page.check.ts"
   },
   "dependencies": { "astro": "7.5.3" },

@@ -46,6 +46,9 @@ const SONG = 'let i=0,done=false,bpm=60'
 // The phone on the page is light until it is asked for dark, whatever the visitor's own system is. The screen's runtime writes on the root which one it is.
 const DARK = /@media ?\(prefers-color-scheme:dark\)\{([^{}]+\{[^{}]*\})\}/g
 
+// "only", so that a browser that darkens pages by itself leaves the screens as they are.
+const WEARS = 'colorScheme=c.dark?"dark":"light"', KEEPS = 'colorScheme=c.dark?"dark":"only light"'
+
 const IDS: [AppId, string][] = [['guitar', 'First Frets'], ['run', 'Bib 5K'], ['spanish', 'En Casa'], ['plants', 'Balcony']]
 
 // The page is a separate document with an opaque origin: this is all that joins it to the phone around it.
@@ -56,7 +59,9 @@ const BRIDGE = `<script>(function(){document.currentScript.remove();const up=par
 function page(tab: RecordedTab, data: Record<string, unknown>, then?: string) {
   const html = documentFor({ code: tab.code, colours: { ...tab.light, dark: false }, data, person: '' }).replace(DARK, ':root[style*="color-scheme: dark"] $1')
   if (html.includes('prefers-color-scheme')) throw new Error(`${tab.name} asks the visitor's system whether it is dark, in a way this doesn't know`)
+  if (!html.includes(WEARS)) throw new Error('The runtime sets the colour scheme in a way this doesn’t know')
   return html
+    .replace(WEARS, KEEPS)
     .replace('url("/archivo.woff2")', 'url("/fonts/archivo.woff2")')
     .replace('url("/plex.woff2")', 'url("/fonts/plex.woff2")')
     .replace(`repeating-${WINDING}`, `${WINDING} 0 0/100% 3px`)
