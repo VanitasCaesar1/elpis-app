@@ -225,6 +225,13 @@ header::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; 
 .last h2 { font-size: var(--type-title) }
 .last .bar { margin-top: 26px; text-align: left }
 .last .bar [type=submit] { padding: 0 26px }
+/* Sent: the words are off, as the arrow is at the top of the page, and a tick comes up after them. */
+.last [type=submit] { overflow: hidden }
+.last [type=submit] > * { grid-area: 1 / 1; transition: translate .42s var(--give) }
+.last [type=submit] svg { translate: 0 46px }
+.last [data-state=done] [type=submit] { background: #F0592E }
+.last [data-state=done] [type=submit] span { translate: 0 -46px; transition: translate .34s cubic-bezier(.5, 0, .9, .6) }
+.last [data-state=done] [type=submit] svg { translate: 0; transition-delay: .16s }
 /* What is said now takes the place of what the page was opened with. */
 .last:has([data-said]:not(:empty), #email:not(:placeholder-shown)) .back { display: none }
 .last [data-said] { position: absolute; left: 0; right: 0; top: calc(100% + 14px); margin: 0; text-align: center; font-size: 1.0625rem; font-weight: 600 }
@@ -236,7 +243,7 @@ footer :is(a, span) { display: inline-flex; align-items: center; min-height: 44p
 @media (hover: hover) {
   .mark:hover { font-stretch: 125% }
   nav a:hover::after { scale: 1 1 }
-  .bar [type=submit]:hover svg { translate: 0 -3px }
+  .ask [type=submit]:hover svg { translate: 0 -3px }
   .say:hover { --warm: 1.04 }
   .tells button:hover::after { opacity: 1; scale: 1 1.5; background: linear-gradient(90deg, #FF9A4A, #FFB27A 45%, #FFC9D6) }
   .ready button:hover::after { scale: 1; opacity: 1; background: linear-gradient(90deg, #FF9A4A, #FFB27A 45%, #FFC9D6) }

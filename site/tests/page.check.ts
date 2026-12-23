@@ -264,10 +264,55 @@ for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as cons
     await page.locator('#email').fill('someone@example.com')
     await page.keyboard.press('Enter')
     await said('You’re on the list.')
-    await page.keyboard.press('Enter')
+    await page.locator('.last [type=submit]').click()
     await said('You’re already on the list.')
     const box = await page.evaluate(() => { const a = document.querySelector('[data-said]')!.getBoundingClientRect(), f = document.querySelector('footer')!.getBoundingClientRect(); return { bottom: a.bottom, window: innerHeight, isOver: a.bottom > f.top && f.top < innerHeight && a.right > f.left && a.width > 0 && f.top < a.bottom } })
     same(box.bottom < box.window, true, `the answer is on the screen (${JSON.stringify(box)})`)
+  })
+}
+for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE], ['a laptop, with less motion', { ...LAPTOP, reducedMotion: 'reduce' }]] as const) {
+  check(`she is glad when someone joins on ${size}`, options, async page => {
+    await open(page)
+    await visit(page, 'early')
+    await arrive(page, 'early', '')
+    await page.locator('#email').fill('someone@example.com')
+    await page.waitForTimeout(700)
+    const [before, after] = await page.evaluate(async () => {
+      const $ = <T extends Element = HTMLElement>(css: string) => document.querySelector<T>(css)!
+      const sun = $('.sun'), canvas = $<HTMLCanvasElement>('.sun canvas'), form = $<HTMLFormElement>('.last form'), button = $('.last [type=submit]')
+      const next = () => new Promise(requestAnimationFrame), top = () => sun.getBoundingClientRect().top
+      /** How much of her is white: her eyes. */
+      const eyes = () => {
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+        let n = 0
+        for (let i = 0; i < data.length; i += 4) if (Math.min(data[i]!, data[i + 1]!, data[i + 2]!, data[i + 3]!) > 250) n++
+        return n
+      }
+      const isInside = (el: Element) => {
+        const a = el.getBoundingClientRect(), b = button.getBoundingClientRect()
+        return a.height > 0 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 3
+      }
+      const look = async () => {
+        let open = 0
+        // The widest of some, since she may blink.
+        for (let i = 0; i < 30; i++) { open = Math.max(open, eyes()); await next() }
+        return { eyes: open, words: [...button.querySelectorAll('span')].some(isInside), tick: isInside(button.querySelector('svg')!), warm: new DOMMatrix(getComputedStyle($('.last .bar-warm'), '::before').transform).a }
+      }
+      const before = await look(), start = top()
+      let highest = start
+      form.requestSubmit()
+      for (const end = performance.now() + 1700; performance.now() < end; await next()) highest = Math.min(highest, top())
+      return [before, { ...await look(), jump: (start - highest) / (sun.clientHeight * 0.368) }] as const
+    })
+    const seen = JSON.stringify({ before, after })
+    same([before.words, before.tick, after.words, after.tick], [true, false, false, true], `the words in the button and the tick, before and after: ${seen}`)
+    same([before.warm < 0.9, after.warm >= 1], [true, true], `her light along the bar, all of it once it is sent: ${seen}`)
+    same(after.eyes < before.eyes * 0.8, true, `her eyes smile: ${seen}`)
+    same('reducedMotion' in options ? after.jump === 0 : after.jump > 0.2 && after.jump < 0.4, true, `how high she jumps, in heads: ${seen}`)
+    // On a phone its keyboard would be in front of her.
+    same(await page.evaluate(() => document.activeElement?.id === 'email'), size !== 'a phone', 'the field still focused')
+    await page.locator('#email').fill('another@example.com')
+    await wait(page, 'the words back in the button', () => !document.querySelector('.last [data-state]') && [...document.querySelectorAll('.last [type=submit] span')].some(s => { const a = s.getBoundingClientRect(), b = s.parentElement!.getBoundingClientRect(); return a.height > 0 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 3 }), 2000)
   })
 }
 check('an address of some length can be read in the box on a phone', PHONE, async page => {

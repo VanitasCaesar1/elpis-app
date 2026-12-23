@@ -1,5 +1,6 @@
 import { Stage } from '../stage/stage.ts'
 import { askBar } from './ask.ts'
+import { join } from './join.ts'
 import { notice } from './notice.ts'
 
 const el = document.querySelector<HTMLElement>('.stage')!, over = document.querySelector<HTMLElement>('.over')!, root = document.documentElement
@@ -20,6 +21,7 @@ notice(document.querySelector<HTMLElement>('.giant')!)
 
 const stage = new Stage(el, { land: el.dataset['land']!, port: el.dataset['port']! })
 askBar(document.querySelector<HTMLFormElement>('.ask')!, stage)
+join(document.querySelector<HTMLFormElement>('form[data-waitlist]')!, stage)
 
 // The film types it into the phone and sends it.
 for (const b of document.querySelectorAll<HTMLElement>('[data-ride]')) {

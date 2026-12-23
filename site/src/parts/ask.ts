@@ -2,6 +2,7 @@
 import { clamp, pause } from '../stage/ease.ts'
 import type { Stage } from '../stage/stage.ts'
 import { reducesMotion } from '../phone/spring.ts'
+import type { Persona } from '../persona/persona.ts'
 
 /** The place in the film for what is asked, and the frame of the flight there where its own world begins. */
 const READY: { go: string, from: number, heard: RegExp }[] = [
@@ -14,6 +15,14 @@ const READY: { go: string, from: number, heard: RegExp }[] = [
 export const placeFor = (words: string) => READY.find(r => r.heard.test(words.toLowerCase()))
 const SORRY = 'That one needs the app itself. On this page I can turn into the four below.'
 
+/** Her light runs along a bar with the words, as it does in the app, and fills it when they are sent. */
+export const warm = (bar: HTMLElement, letters: number) => bar.style.setProperty('--warm', String(letters ? clamp(0.3 + letters * 0.021, 0, 0.86) : 0.2))
+export const fill = (bar: HTMLElement) => bar.style.setProperty('--warm', '1.04')
+export function lookAt(her: Persona, el: Element) {
+  const box = el.getBoundingClientRect()
+  her.lookAt(box.left + box.width / 2, box.top + box.height / 2)
+}
+
 export function askBar(form: HTMLFormElement, stage: Stage) {
   const field = form.querySelector('input')!, ghost = form.querySelector<HTMLElement>('.ghost')!
   const answer = form.parentElement!.querySelector<HTMLElement>('.answer')!
@@ -21,10 +30,6 @@ export function askBar(form: HTMLFormElement, stage: Stage) {
   const lines = ready.map(b => b.dataset['ask']!)
   const { her } = stage.sun
   let timer = 0, line = 0, isPointed = false, isBusy = false
-
-  /** Her light runs along the bar with the words, as it does in the app. */
-  const warm = (n: number) => form.style.setProperty('--warm', String(n ? clamp(0.3 + n * 0.021, 0, 0.86) : 0.2))
-  const lookAt = (el: Element) => { const box = el.getBoundingClientRect(); her.lookAt(box.left + box.width / 2, box.top + box.height / 2) }
 
   /** Types a line where the words will go, faint, then takes it away and types the next. */
   function type(text: string, isOne = false) {
@@ -58,7 +63,7 @@ export function askBar(form: HTMLFormElement, stage: Stage) {
     field.value = words
     ghost.textContent = ''
     form.classList.add('is-sent')
-    form.style.setProperty('--warm', '1.04')
+    fill(form)
     her.mood = 'happy'
     field.blur()
     stage.prepare(found.go)
@@ -68,14 +73,14 @@ export function askBar(form: HTMLFormElement, stage: Stage) {
     // Back as it was, for whoever scrolls up again.
     form.classList.remove('is-sent')
     field.value = ''
-    warm(0)
+    warm(form, 0)
     her.mood = 'neutral'
     isBusy = false
     type(lines[line]!)
   }
 
   for (const b of ready) {
-    const point = () => { isPointed = true; if (!field.value) type(b.dataset['ask']!, true); lookAt(b) }
+    const point = () => { isPointed = true; if (!field.value) type(b.dataset['ask']!, true); lookAt(her, b) }
     const leave = () => { isPointed = false; if (!field.value && !isBusy) timer = window.setTimeout(() => type(lines[line]!), 1500) }
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') point() })
     b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') leave() })
@@ -83,10 +88,10 @@ export function askBar(form: HTMLFormElement, stage: Stage) {
     b.addEventListener('blur', leave)
     b.addEventListener('click', e => void go(b.dataset['ask']!, !e.detail))
   }
-  field.addEventListener('focus', () => { her.mood = 'listening'; lookAt(field) })
+  field.addEventListener('focus', () => { her.mood = 'listening'; lookAt(her, field) })
   field.addEventListener('blur', () => { if (!isBusy) her.mood = 'neutral' })
   field.addEventListener('input', () => {
-    warm(field.value.trim().length)
+    warm(form, field.value.trim().length)
     answer.textContent = ''
     form.classList.toggle('is-typed', field.value !== '')
   })
@@ -96,6 +101,6 @@ export function askBar(form: HTMLFormElement, stage: Stage) {
     const words = field.value.trim() || lines[line]!
     void go(words, matchMedia('(pointer: fine)').matches)
   })
-  warm(0)
+  warm(form, 0)
   type(lines[0]!)
 }
