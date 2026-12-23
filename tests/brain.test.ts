@@ -447,9 +447,10 @@ describe('messages from screens', () => {
     expect(stage.of('nudge').filter(([, yes]) => yes === 'Yes, do it').length).toBe(1)
   })
 
-  test('the tab opened most is offered the first place, once', async () => {
+  test('the tab opened most is offered the first place at the third time, once', async () => {
     const { brain, stage } = await front()
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
+      expect(stage.of('nudge').some(([, yes]) => yes === 'Put it first')).toBeFalse()
       brain.go('chords')
       brain.go('tune', true)
     }
