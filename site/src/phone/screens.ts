@@ -3,6 +3,9 @@ import { parseMessage, type HostMessage, type PageMessage } from '../../../Modul
 import { reducesMotion } from './spring.ts'
 import type { AppId, AppSpec, TabSpec } from './types.ts'
 
+/** What to change in an app's data, or how to work that out from what is in it. */
+export type Change = Record<string, unknown> | ((now: Record<string, unknown>) => Record<string, unknown>)
+
 interface Screen {
   tab: TabSpec
   box: HTMLDivElement
@@ -135,8 +138,9 @@ export class Screens {
   }
 
   /** Changes some of the data from outside. */
-  set(data: Record<string, unknown>) {
-    this.data = { ...(this.data ?? this.app.data), ...data }
+  set(change: Change) {
+    const now = this.data ?? this.app.data
+    this.data = { ...now, ...(typeof change === 'function' ? change(now) : change) }
     for (const s of this.screens.values()) this.post(s, { t: 'data', data: this.data })
   }
 

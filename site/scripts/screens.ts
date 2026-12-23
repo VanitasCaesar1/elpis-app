@@ -16,21 +16,15 @@ interface Recording {
 
 interface Left {
   data?: Record<string, unknown>
-  /** What one tab alone finds instead. */
-  only?: Record<string, Record<string, unknown>>
   /** Run in a tab once it is there. */
   then?: Record<string, string>
 }
-/** How the film leaves an app on its phone, so that the live one takes over from the same picture. */
+/** How each app is set out before anyone has used it. */
 const LEFT: Record<AppId, Left> = {
   // The numbered discs lie on the strings.
   guitar: { then: { chords: `const d=document.getElementById('dots');d.parentNode.append(d)` } },
-  // The first run is done, and the tab it was run in still has to say so: one that began long ago is over as soon as the screen opens.
-  run: {
-    data: { nextRun: 2, done: [{ run: 1, date: '' }] },
-    only: { run: { nextRun: 1, done: [], active: { run: 1, startedAt: 0, pausedAt: null, pausedMs: 0, skippedMs: 0 } } },
-  },
-  spanish: { data: { sayIndex: 2 }, then: { say: `document.getElementById('plate').click()` } },
+  run: { data: { nextRun: 1, done: [], active: null } },
+  spanish: { data: { sayIndex: 2 } },
   plants: {
     data: { pots: [{ id: 'basil', name: 'Basil', kind: 'Basil', days: 1, lastWatered: null }] },
     // Her head was over the last of these buttons.
@@ -41,7 +35,7 @@ const LEFT: Record<AppId, Left> = {
 // WebKit writes a repeating gradient out stop by stop and converts every one of them, so each time the wound strings were painted
 // the whole page stood still for a second. One turn of the winding, tiled, is the same picture.
 const WINDING = 'linear-gradient(172deg,#f3cf8d 0 1px,#b9813f 1px 2px,#6d451f 2px 3px)'
-// The film has played the song's first line: it stops at “star”.
+// The recording has played the song's first line: it stops at “star”.
 const SONG = 'let i=0,done=false,bpm=60'
 // The phone on the page is light until it is asked for dark, whatever the visitor's own system is. The screen's runtime writes on the root which one it is.
 const DARK = /@media ?\(prefers-color-scheme:dark\)\{([^{}]+\{[^{}]*\})\}/g
@@ -94,7 +88,7 @@ for (const [id, name] of IDS) {
   const tabs = r.more ? [...r.tabs, r.more.tab] : r.tabs
   await mkdir(new URL(`${id}/`, live), { recursive: true })
   const left = LEFT[id], data = { ...r.data, ...left.data }
-  for (const t of tabs) await Bun.write(new URL(`${id}/${t.id}.html`, live), page(t, { ...data, ...left.only?.[t.id] }, left.then?.[t.id]))
+  for (const t of tabs) await Bun.write(new URL(`${id}/${t.id}.html`, live), page(t, data, left.then?.[t.id]))
   let extra: AppSpec['extra'] = null
   if (r.more) {
     const { tab, order } = r.more

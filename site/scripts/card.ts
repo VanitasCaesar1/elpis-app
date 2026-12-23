@@ -8,10 +8,11 @@ const server = Bun.spawn(['bun', join(site, 'scripts/serve.ts'), String(port)], 
 await server.stdout.getReader().read()
 const browser = await webkit.launch()
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2 })
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2, reducedMotion: 'reduce' })
   await page.goto(`http://localhost:${port}/`)
   await page.addStyleTag({ content: 'nav, .ready { visibility: hidden }' })
-  await page.waitForFunction(() => document.querySelector('.ghost')!.textContent!.startsWith('I want to learn guitar'))
+  await page.waitForFunction(() => document.documentElement.classList.contains('is-live'))
+  await page.waitForTimeout(1200)
   const large = await page.screenshot({ type: 'png' })
   const small = Bun.spawn(['ffmpeg', '-v', 'error', '-y', '-i', '-', '-vf', 'scale=1200:630:flags=lanczos', '-q:v', '2', join(site, 'public/og.jpg')], { stdin: large })
   if (await small.exited) throw new Error('ffmpeg failed')

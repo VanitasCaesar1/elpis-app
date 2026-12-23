@@ -14,7 +14,7 @@ const R = curve(STEPS, [33, 25, 6, 29, 29])
 /** How far she has ducked behind the bar while it slips along the edge. */
 const DUCK = curve([0, 0.12, 0.46, 0.72, 1], [0, 0.04, 1, 1, 0])
 
-/** Her drawing's box. Her head is 36.1% of its height, 53px as the film draws it. */
+/** Her drawing's box. Her head is 36.1% of its height, 53px as the app draws it. */
 export const HER = { width: 140, height: 147, above: 125 }
 
 export interface Dock { dock: HTMLElement; warm: HTMLElement; face: HTMLElement; her: HTMLElement; ask: HTMLElement }

@@ -6,14 +6,13 @@
  */
 import { join } from 'node:path'
 import { webkit, type BrowserContextOptions, type Page } from 'playwright'
-import film from '../src/film/film.json'
-import { fit, quad } from '../src/stage/fit.ts'
 
 const site = join(import.meta.dirname, '..'), port = 4300 + Math.floor(Math.random() * 90), url = `http://localhost:${port}/`
 const only = process.argv[2] ?? ''
 
 const LAPTOP: BrowserContextOptions = { viewport: { width: 1280, height: 800 } }
 const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
+const STOPS = ['top', 'guitar', 'run', 'spanish', 'basil', 'change', 'notices', 'questions', 'early']
 
 const checks: [name: string, options: BrowserContextOptions, run: (page: Page) => Promise<void>][] = []
 const check = (name: string, options: BrowserContextOptions, run: (page: Page) => Promise<void>) => { if (name.includes(only)) checks.push([name, options, run]) }
@@ -22,45 +21,60 @@ function same(got: unknown, wanted: unknown, what: string) {
   if (JSON.stringify(got) !== JSON.stringify(wanted)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`)
 }
 const wait = (page: Page, what: string, test: () => unknown, ms = 15_000) => page.waitForFunction(test, null, { timeout: ms }).catch(() => { throw new Error(`never: ${what}`) })
-/** Which place is on the screen with everything said, and which app is live on its phone. */
-const at = (page: Page) => page.evaluate(() => ({ place: document.querySelector('.words.is-said')?.closest('.beat')?.id ?? '', app: document.querySelector('.glass.is-on .ph')?.getAttribute('aria-label') ?? '' }))
-const arrive = async (page: Page, place: string, app: string) => {
-  await page.waitForFunction(([p, a]) => document.querySelector('.words.is-said')?.closest('.beat')?.id === p && (!a || document.querySelector('.glass.is-on .ph')?.getAttribute('aria-label') === a), [place, app], { timeout: 20_000 })
+/** Which stop someone is at, the page's colour, and which app is live on the phone. */
+const at = (page: Page) => page.evaluate(() => ({ place: document.querySelector('.stop.is-here')?.id ?? '', app: document.querySelector('.glass.is-on .ph:not([hidden])')?.getAttribute('aria-label') ?? '' }))
+const arrive = async (page: Page, place: string, app = '') => {
+  await page.waitForFunction(([p, a]) => document.querySelector('.stop.is-here')?.id === p && (!a || document.querySelector('.glass.is-on .ph:not([hidden])')?.getAttribute('aria-label') === a), [place, app], { timeout: 9000 })
     .catch(async () => { throw new Error(`never got to ${place} with ${app}, but to ${JSON.stringify(await at(page))}`) })
 }
 const open = async (page: Page, path = '') => {
   await page.goto(url + path, { waitUntil: 'load' })
-  await wait(page, 'the film ready', () => /is-moving|is-still/.test(document.documentElement.className))
+  await wait(page, 'the page live', () => document.documentElement.classList.contains('is-live'))
 }
-/** Scrolls to a place's stop at once: where its address leads. */
-const visit = (page: Page, id: string) => page.evaluate(id => {
-  const el = document.getElementById(id)!
-  scrollTo({ top: el.offsetTop - (parseFloat(el.style.scrollMarginTop) || 0) + 2, behavior: 'instant' })
-}, id)
-/** Scrolls to a frame of the flight that leads to a place. */
-const midway = (page: Page, id: string, frame: number) => page.evaluate(([id, frame, segments]) => {
-  const el = document.getElementById(id)!, { frames } = segments.find(s => s.name === el.dataset['flight'])!
-  const at = el.offsetTop - parseFloat(el.style.scrollMarginTop) - 2, from = el.offsetTop
-  scrollTo({ top: from + ((at - from) * frame) / (frames - 1), behavior: 'instant' })
-}, [id, frame, film.cuts.land.segments.map(({ name, frames }) => ({ name, frames }))] as const)
+const visit = (page: Page, id: string) => page.evaluate(id => { const el = document.getElementById(id)!; scrollTo({ top: el.getBoundingClientRect().top + scrollY + 2, behavior: 'instant' }) }, id)
+const colour = (page: Page) => page.evaluate(() => document.documentElement.style.getPropertyValue('--bg'))
+const headline = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.line')].map(l => l.lastElementChild!.textContent).join(' '))
 /** Whether the live phone has the song's tab. */
-const hasSong = (page: Page, isThere: boolean) => page.waitForFunction(is => [...document.querySelectorAll('.glass.is-on [role=tab]')].some(t => t.textContent!.includes('Twinkle')) === is, isThere, { timeout: 5000 }).catch(() => { throw new Error(`the song never ${isThere ? 'came' : 'went'}`) })
+const hasSong = (page: Page, isThere: boolean) => page.waitForFunction(is => [...document.querySelectorAll('.glass.is-on .ph:not([hidden]) [role=tab]')].some(t => t.textContent!.includes('Twinkle')) === is, isThere, { timeout: 6000 }).catch(() => { throw new Error(`the song never ${isThere ? 'came' : 'went'}`) })
+/** Presses something on the live phone, wherever the phone is held. */
+const press = (page: Page, selector: string, words = '') => page.evaluate(([s, w]) => [...document.querySelectorAll<HTMLElement>(`.glass.is-on .ph:not([hidden]) ${s}`)].find(b => b.textContent!.toLowerCase().includes(w!))!.click(), [selector, words.toLowerCase()])
 
-check('asking for guitar goes there, and the phone is live', LAPTOP, async page => {
+// ---- the first words ----
+check('left alone, it turns into an app by itself, and stops once someone is there', LAPTOP, async page => {
   await open(page)
-  await page.locator('#need').fill('I want to learn guitar')
-  await page.keyboard.press('Enter')
-  await arrive(page, 'guitar', '')
-  await wait(page, 'a live screen', () => !!document.querySelector('.glass.is-on iframe'))
+  await wait(page, 'the first change', () => document.documentElement.style.getPropertyValue('--bg') === '#5A1638')
+  await page.waitForTimeout(700)
+  same(await headline(page), 'I turn into your guitar teacher.', 'the headline')
+  await page.locator('#need').focus()
+  await page.waitForTimeout(8000)
+  same(await colour(page), '#5A1638', 'the colour after 8 s with someone in the bar')
 })
-for (const [n, [words, place]] of ([['Run a 5K', 'run'], ['Speak Spanish', 'spanish'], ['Keep basil alive', 'basil']] as const).entries()) {
-  check(`the ready one “${words}” goes to its place`, n ? LAPTOP : PHONE, async page => {
+check('asked for in words, the page turns into it on the spot and the phone is live', LAPTOP, async page => {
+  await open(page)
+  await page.locator('#need').fill('teach me spanish')
+  await page.keyboard.press('Enter')
+  await arrive(page, 'top', 'En Casa')
+  same([await headline(page), await colour(page), await page.evaluate(() => scrollY)], ['I turn into your Spanish tutor.', '#1F45B5', 0], 'the page')
+  await wait(page, 'an answer', () => document.querySelector('.answer')!.textContent!.startsWith('Done.'))
+})
+for (const [n, [words, app, line]] of ([['Learn guitar', 'First Frets', 'guitar teacher'], ['Run a 5K', 'Bib 5K', 'running coach'], ['Keep basil alive', 'Balcony', 'plant sitter']] as const).entries()) {
+  check(`the ready one “${words}”`, n ? LAPTOP : PHONE, async page => {
     await open(page)
     await page.getByRole('button', { name: words }).click()
-    await arrive(page, place, '')
-    await wait(page, 'a live screen', () => !!document.querySelector('.glass.is-on iframe'))
+    await arrive(page, 'top', app)
+    same(await headline(page), `I turn into your ${line}.`, 'the headline')
   })
 }
+check('“Learn guitar” changes the page within half a second', LAPTOP, async page => {
+  await open(page)
+  await page.waitForTimeout(500)
+  const took = await page.evaluate(() => new Promise<number>(done => {
+    const began = performance.now(), look = () => (document.querySelector('.paint i') || performance.now() - began > 4000 ? done(performance.now() - began) : requestAnimationFrame(look))
+    document.querySelector<HTMLElement>('[data-go=guitar]')!.click()
+    look()
+  }))
+  same(took < 500, true, `it took ${took.toFixed(0)} ms`)
+})
 check('something it can’t do here gets an answer, and typing again clears it', LAPTOP, async page => {
   await open(page)
   await page.locator('#need').fill('plan my wedding')
@@ -70,76 +84,152 @@ check('something it can’t do here gets an answer, and typing again clears it',
   await page.locator('#need').press('Backspace')
   same(await page.locator('.answer').textContent(), '', 'the answer after typing')
 })
-check('straight from one stop to another with the same app, the phone is set out for the new one', LAPTOP, async page => {
+check('asked before the phone is here, it goes to that part of the page', LAPTOP, async page => {
+  await page.route('**/screens/start.webp', async r => { await Bun.sleep(3000); await r.continue().catch(() => {}) })
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Speak Spanish' }).click()
+  await page.waitForFunction(() => Math.abs(document.querySelector('#spanish')!.getBoundingClientRect().top) < 40, null, { timeout: 2500 }).catch(() => { throw new Error('it went nowhere') })
+})
+
+// ---- the stops ----
+check('every stop has its colour and its app', LAPTOP, async page => {
+  await open(page)
+  for (const [id, bg, app] of [['guitar', '#5A1638', 'First Frets'], ['run', '#FF6F9C', 'Bib 5K'], ['spanish', '#1F45B5', 'En Casa'], ['basil', '#14532D', 'Balcony'], ['change', '#F58A1F', 'First Frets'], ['notices', '#CBB5FF', ''], ['questions', '#1D1407', ''], ['early', '#FFD23F', '']] as const) {
+    await visit(page, id)
+    await arrive(page, id, app)
+    same(await colour(page), bg, `the colour at ${id}`)
+    if (!app) same((await at(page)).app, '', `no app at ${id}`)
+  }
+})
+check('the app lies exactly on the phone’s glass', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'run')
+  await arrive(page, 'run', 'Bib 5K')
+  await page.waitForTimeout(1500)
+  const [glass, slot] = await page.evaluate(() => [...document.querySelectorAll('.glass, #run .slot')].map(e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, h: b.height } }).sort((a, b) => a.h - b.h)) as [{ x: number, y: number, h: number }, { x: number, y: number, h: number }]
+  same([Math.abs(glass.x - slot.x) < 30, Math.abs(glass.y - slot.y) < 30], [true, true], `glass ${JSON.stringify(glass)}, slot ${JSON.stringify(slot)}`)
+})
+check('Add Twinkle Twinkle, and undo it', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'change')
+  await arrive(page, 'change', 'First Frets')
+  for (const [words, isThere, bg] of [['Add Twinkle Twinkle', true, '#141C5E'], ['Undo it', false, '#F58A1F'], ['Add Twinkle Twinkle', true, '#141C5E']] as const) {
+    await page.locator('#change').getByRole('button', { name: words }).click()
+    await hasSong(page, isThere)
+    await page.waitForTimeout(500)
+    same(await colour(page), bg, `the colour after “${words}”`)
+  }
+})
+check('asked for on the live phone, the page changes too', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'change')
+  await arrive(page, 'change', 'First Frets')
+  await press(page, '.ph-face')
+  await page.waitForTimeout(500)
+  await press(page, '.ph-ideas button', 'twinkle')
+  await hasSong(page, true)
+  same(await page.getByRole('heading', { name: 'Now it has a' }).isVisible(), true, 'the words')
+})
+check('the song is still there after a look somewhere else', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'change')
+  await arrive(page, 'change', 'First Frets')
+  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
+  await hasSong(page, true)
+  await visit(page, 'basil')
+  await arrive(page, 'basil', 'Balcony')
+  await visit(page, 'change')
+  await arrive(page, 'change', 'First Frets')
+  await hasSong(page, true)
+  await page.locator('#change').getByRole('button', { name: 'Undo it' }).click()
+  await hasSong(page, false)
+})
+check('taken by its edge the phone turns, and ends with its face to you', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'run')
+  await arrive(page, 'run', 'Bib 5K')
+  await page.waitForTimeout(900)
+  const box = await page.evaluate(() => { const b = document.querySelector('.glass')!.getBoundingClientRect(); return { x: b.left - 12, y: b.top + b.height / 2 } })
+  await page.mouse.move(box.x, box.y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 160, box.y, { steps: 8 })
+  same((await at(page)).app, '', 'the app while it turns')
+  await page.mouse.up()
+  await arrive(page, 'run', 'Bib 5K')
+})
+
+// ---- what there is to play with ----
+check('the strings swing when the pointer crosses them', LAPTOP, async page => {
   await open(page)
   await visit(page, 'guitar')
   await arrive(page, 'guitar', 'First Frets')
-  await visit(page, 'change')
-  await arrive(page, 'change', 'First Frets')
-  const frame = page.frames().find(f => f.url().includes('/live/guitar/chords'))!
-  await frame.waitForFunction(() => document.getElementById('name')?.textContent === 'G', null, { timeout: 4000 }).catch(() => { throw new Error('it still shows the other chord') })
+  await page.waitForTimeout(5500)
+  const picture = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.strings canvas')!; return c.toDataURL().length + c.toDataURL().slice(-4000) })
+  const still = await picture()
+  await page.waitForTimeout(200)
+  same(await picture() === still, true, 'at rest they stand still')
+  await page.mouse.move(520, 400)
+  await page.mouse.move(610, 420, { steps: 5 })
+  await page.waitForTimeout(60)
+  same(await picture() === still, false, 'crossed, they still stand still')
 })
-check('Add Twinkle Twinkle rides to the song', LAPTOP, async page => {
+check('each run of the plan can be read, with the keyboard too', LAPTOP, async page => {
   await open(page)
-  await visit(page, 'change')
-  await arrive(page, 'change', '')
-  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
-  await arrive(page, 'twinkle', '')
-  await wait(page, 'the song’s tab', () => document.querySelector('.glass.is-on .tb [aria-selected=true]')?.textContent?.includes('Twinkle'))
+  await visit(page, 'run')
+  await arrive(page, 'run')
+  const range = page.getByRole('slider', { name: 'A run in the plan' })
+  await range.focus()
+  await page.keyboard.press('End')
+  same([await range.getAttribute('aria-valuetext'), await page.locator('.runs .bib b').textContent()], ['Run 27, week 9, day 3. Run 30 minutes without stopping.', '27'], 'the last run')
+  await page.keyboard.press('Home')
+  same(await range.getAttribute('aria-valuetext'), 'Run 1, week 1, day 1. Run 1 minute, 8 times.', 'the first')
 })
-check('asked for on the live phone, the song comes too', LAPTOP, async page => {
+check('a plate turns over to its English and back', LAPTOP, async page => {
   await open(page)
-  await visit(page, 'change')
-  await arrive(page, 'change', '')
-  await page.evaluate(() => document.querySelector<HTMLElement>('.glass.is-on .ph-face')!.click())
-  const idea = page.locator('.glass.is-on .ph-ideas button', { hasText: /twinkle/i })
-  await idea.waitFor({ timeout: 5000 })
-  await idea.evaluate((b: HTMLElement) => b.click())
-  await arrive(page, 'twinkle', '')
+  await visit(page, 'spanish')
+  await arrive(page, 'spanish')
+  await page.waitForTimeout(1200)
+  same(await page.locator('.plate').count(), 25, 'plates')
+  await arrive(page, 'spanish', 'En Casa')
+  await page.getByRole('button', { name: 'Buenos días' }).click()
+  const say = page.frames().find(f => f.url().includes('/live/spanish/say'))!
+  await say.waitForFunction(() => document.getElementById('main')!.textContent === 'Buenos días', null, { timeout: 4000 }).catch(() => { throw new Error('the phone doesn’t say it') })
+  await page.getByRole('button', { name: 'Good morning', pressed: true }).click()
+  await page.getByRole('button', { name: 'Buenos días', pressed: false }).waitFor({ timeout: 2000 })
+  await page.keyboard.press('ArrowRight')
+  same(await page.evaluate(() => document.activeElement!.querySelector('.side')!.textContent), 'Con permiso', 'the next, with an arrow')
 })
-check('the song is taken back where that is said, and added again, and the visitor stays', LAPTOP, async page => {
-  await open(page)
-  await visit(page, 'twinkle')
-  await arrive(page, 'twinkle', 'First Frets')
-  await hasSong(page, true)
-  for (const [words, isThere] of [['Undo it.', false], ['Add it again.', true], ['Undo it.', false]] as const) {
-    await page.getByRole('button', { name: words }).click()
-    await hasSong(page, isThere)
-  }
-  await page.waitForTimeout(1500)
-  same(await at(page), { place: 'twinkle', app: 'First Frets' }, 'still there')
-})
-check('“Undo it” takes the song out, whatever was changed after it, and the keyboard stays there', LAPTOP, async page => {
-  await open(page)
-  await visit(page, 'twinkle')
-  await arrive(page, 'twinkle', 'First Frets')
-  await page.evaluate(() => document.querySelector<HTMLElement>('.glass.is-on .ph-face')!.click())
-  await page.locator('.glass.is-on .ph-ideas button', { hasText: /dark/i }).evaluate((b: HTMLElement) => b.click())
-  await page.waitForTimeout(2200)
-  await hasSong(page, true)
-  const button = page.locator('[data-tell]')
-  await button.focus()
-  await page.keyboard.press('Enter')
-  await hasSong(page, false)
-  await page.keyboard.press('Enter')
-  await hasSong(page, true)
-  await page.waitForTimeout(700)
-  same(await button.evaluate(b => b === document.activeElement), true, 'the keyboard is where it was')
-})
-for (const colorScheme of ['light', 'dark'] as const) {
-  check(`on a ${colorScheme} computer the phone is light until it is asked for dark`, { ...LAPTOP, colorScheme }, async page => {
+for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as const) {
+  check(`the basil comes up when it is watered, on ${size}`, options, async page => {
     await open(page)
-    await visit(page, 'run')
-    await arrive(page, 'run', 'Bib 5K')
-    // This screen has a rule of its own for the dark.
-    const isDark = () => page.frames().find(f => f.url().includes('/live/run/run'))!.evaluate(() => getComputedStyle(document.getElementById('b')!).getPropertyValue('--ink') === getComputedStyle(document.documentElement).getPropertyValue('--bg'))
-    same(await isDark(), false, 'its dark rule holds')
-    await page.evaluate(() => document.querySelector<HTMLElement>('.glass.is-on .ph-face')!.click())
-    await page.locator('.glass.is-on .ph-ideas button', { hasText: /dark/i }).evaluate((b: HTMLElement) => b.click())
-    await page.waitForTimeout(2200)
-    same(await isDark(), true, 'asked for dark, its dark rule holds')
+    if (size === 'a laptop') await visit(page, 'basil')
+    else await page.locator('.basil').scrollIntoViewIfNeeded()
+    await arrive(page, 'basil')
+    same(await page.evaluate(() => document.querySelector('.basil')!.classList.contains('is-well')), false, 'well before')
+    await page.getByRole('button', { name: 'Water it' }).click()
+    await wait(page, 'a basil that is well', () => document.querySelector('.basil')!.classList.contains('is-well'), 4000)
+    await visit(page, 'basil')
+    await arrive(page, 'basil', 'Balcony')
+    await page.frames().find(f => f.url().includes('/live/plants/water'))!.waitForFunction(() => /Watered today/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => { throw new Error('the phone doesn’t know') })
   })
 }
+check('open Tune three times and it is offered first, then undone', LAPTOP, async page => {
+  await open(page)
+  await page.locator('.giant').scrollIntoViewIfNeeded()
+  const tab = (name: string) => page.locator('.giant .tb').getByRole('tab', { name })
+  const order = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.giant .tb-tab')].map(b => ({ n: b.textContent!.trim(), x: b.getBoundingClientRect().left })).sort((a, b) => a.x - b.x).map(b => b.n))
+  const was = await order()
+  for (let i = 0; i < 3; i++) { if (i) await tab('Chords').click(); await tab('Tune').click() }
+  await wait(page, 'an offer', () => document.querySelector('.nudge.is-on p')?.textContent?.includes('Put it first?'))
+  await page.getByRole('button', { name: 'Put it first' }).click()
+  await page.waitForTimeout(700)
+  same((await order())[0], 'Tune', 'the first tab')
+  await page.getByRole('button', { name: 'Undo' }).last().click()
+  await page.waitForTimeout(700)
+  same(await order(), was, 'the tabs after Undo')
+})
+
+// ---- the live phone ----
 check('a form in a live screen is heard', LAPTOP, async page => {
   await open(page)
   await visit(page, 'spanish')
@@ -158,103 +248,420 @@ check('a form in a live screen is heard', LAPTOP, async page => {
   })
   await family.waitForFunction(() => /Rosa/.test(document.body.textContent!) && !document.querySelector('form'), null, { timeout: 3000 }).catch(() => { throw new Error('Rosa never joined the family') })
 })
-for (const [words, from, ms] of [['Learn guitar', 'top', 1000], ['Add Twinkle Twinkle', 'change', 400]] as const) {
-  check(`“${words}” sets off within ${ms / 1000} s`, LAPTOP, async page => {
+for (const colorScheme of ['light', 'dark'] as const) {
+  check(`on a ${colorScheme} computer the phone is light until it is asked for dark`, { ...LAPTOP, colorScheme }, async page => {
     await open(page)
-    await visit(page, from)
-    await arrive(page, from, '')
-    await page.waitForTimeout(1200)
-    const took = await page.evaluate(words => new Promise<number>(done => {
-      const y = scrollY, began = performance.now()
-      const look = () => (Math.abs(scrollY - y) > 2 || performance.now() - began > 5000 ? done(performance.now() - began) : requestAnimationFrame(look));
-      [...document.querySelectorAll('button')].find(b => b.textContent!.includes(words))!.click()
-      look()
-    }), words)
-    same(took < ms, true, `it took ${took.toFixed(0)} ms`)
+    await visit(page, 'run')
+    await arrive(page, 'run', 'Bib 5K')
+    // This screen has a rule of its own for the dark.
+    const isDark = () => page.frames().find(f => f.url().includes('/live/run/run'))!.evaluate(() => getComputedStyle(document.getElementById('b')!).getPropertyValue('--ink') === getComputedStyle(document.documentElement).getPropertyValue('--bg'))
+    same(await isDark(), false, 'its dark rule holds')
+    await press(page, '.ph-face')
+    await page.waitForTimeout(400)
+    await press(page, '.ph-ideas button', 'dark')
+    await page.waitForTimeout(2200)
+    same(await isDark(), true, 'asked for dark, its dark rule holds')
   })
 }
-check('a quarter of a window down, the film is on its way', LAPTOP, async page => {
-  await open(page)
-  await page.evaluate(() => scrollBy({ top: innerHeight / 4, behavior: 'instant' }))
-  await wait(page, 'the first words gone', () => !document.querySelector('.hero')!.classList.contains('is-here'), 1500)
-})
-check('on a phone, what is written in a scene has gone before the next one gets in front of it', PHONE, async page => {
-  await open(page)
-  const light = (id: string) => page.evaluate(id => { const el = document.querySelector<HTMLElement>(`#${id} .words`)!; return el.classList.contains('is-here') ? Number(getComputedStyle(el).opacity) : 0 }, id)
-  for (const [id, next] of [['run', 'spanish'], ['spanish', 'basil']] as const) {
-    const [goes, gone] = (await page.locator(`#${id} .words`).getAttribute('data-goes-tall'))!.split('-').map(Number) as [number, number], { port } = film.cuts
-    const flight = port.segments.find(s => s.name === { spanish: 'plates', basil: 'basil' }[next])!
-    for (const [frame, from, to] of [[goes, 0.95, 1], [Math.round((goes + gone) / 2), 0.2, 0.8], [gone - 1, 0, 0.1], [gone, 0, 0]] as const) {
-      await midway(page, next, frame)
-      await page.waitForTimeout(700)
-      const is = await light(id)
-      same(is >= from && is <= to, true, `${frame} frames on, the words at ${id} are at ${is.toFixed(2)}`)
-      if (!is) continue
-      const end = await page.evaluate(id => Math.max(...[...document.querySelectorAll(`#${id} .words > :is(h2, p)`)].map(el => el.getBoundingClientRect().bottom)), id)
-      const glass = Math.min(...quad((flight.corners as number[][])[frame]!, fit(port, 390, 844)).map(p => p.y))
-      same(glass - end > 3, true, `${frame} frames on, the writing at ${id} ends at ${end.toFixed(0)} and the phone in front of it begins at ${glass.toFixed(0)}`)
-    }
-  }
-})
-check('the run that is done is done in the plan too', LAPTOP, async page => {
+check('the run chosen beside the phone is the next one in the app, and in its plan', LAPTOP, async page => {
   await open(page)
   await visit(page, 'run')
   await arrive(page, 'run', 'Bib 5K')
-  await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.glass.is-on [role=tab]')].find(t => t.textContent!.includes('Plan'))!.click())
-  await wait(page, 'the plan', () => document.querySelector('.glass.is-on [role=tab][aria-selected=true]')?.textContent?.includes('Plan'))
+  await page.getByRole('slider', { name: 'A run in the plan' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await page.frames().find(f => f.url().includes('/live/run/run'))!.waitForFunction(() => /Week 1, day 2/i.test(document.body.innerText), null, { timeout: 4000 }).catch(() => { throw new Error('the app is still at the first') })
+  await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.glass.is-on .ph:not([hidden]) [role=tab]')].find(t => t.textContent!.includes('Plan'))!.click())
+  await wait(page, 'the plan', () => document.querySelector('.glass.is-on .ph:not([hidden]) [role=tab][aria-selected=true]')?.textContent?.includes('Plan'))
   const plan = () => page.frames().find(f => f.url().includes('/live/run/plan'))
   for (let i = 0; i < 40 && !plan(); i++) await page.waitForTimeout(100)
   const frame = plan()!
   await frame.waitForFunction(() => /Torn off\s+2\s+30 min\s.*up next/.test(document.body.innerText), null, { timeout: 5000 }).catch(async () => { throw new Error(`the plan says: ${(await frame.evaluate(() => document.body.innerText)).slice(0, 200)}`) })
 })
-for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as const) {
-  check(`nothing out of sight takes a press, on ${size}`, options, async page => {
-    await open(page)
-    for (const id of ['top', 'guitar', 'basil', 'twinkle']) {
-      await visit(page, id)
-      await arrive(page, id, '')
-      await page.waitForTimeout(600)
-      const hidden = await page.evaluate(() => {
-        const found = new Set<string>()
-        for (let y = 6; y < innerHeight; y += 12) for (let x = 6; x < innerWidth; x += 12) {
-          const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('a, button, input, form')
-          if (el && (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || el.closest('.words:not(.is-here)'))) found.add(el.textContent!.trim() || el.id)
-        }
-        return [...found]
-      })
-      same(hidden, [], `pressed at ${id}`)
-    }
+check('a live screen that didn’t come is asked for again, and the picture stands for it meanwhile', LAPTOP, async page => {
+  let n = 0
+  await page.route('**/live/run/run', r => (n++ ? r.continue() : r.abort()))
+  await open(page)
+  await visit(page, 'run')
+  await arrive(page, 'run', '')
+  await page.waitForTimeout(500)
+  same((await at(page)).app, '', 'no empty phone')
+  await arrive(page, 'run', 'Bib 5K')
+})
+check('a screen nobody sees knows it', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await arrive(page, 'guitar', 'First Frets')
+  const frame = page.frames().find(f => f.url().includes('/live/guitar/chords'))!
+  await frame.waitForFunction(() => !document.hidden, null, { timeout: 5000 })
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    document.dispatchEvent(new Event('visibilitychange'))
   })
+  await frame.waitForFunction(() => document.hidden, null, { timeout: 3000 }).catch(() => { throw new Error('the screen still thinks it is seen') })
+})
+check('close up on a phone, and back', PHONE, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await arrive(page, 'guitar', 'First Frets')
+  for (const back of ['the cross', 'Escape']) {
+    const [x, y] = await page.evaluate(() => { const b = document.querySelector('.cover')!.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2] as const })
+    await page.touchscreen.tap(x, y)
+    await wait(page, 'the phone close', () => document.documentElement.classList.contains('is-close'))
+    await page.waitForTimeout(1300)
+    const [wide, bottom, isUsable] = await page.evaluate(() => { const g = document.querySelector<HTMLElement>('.glass')!, b = g.getBoundingClientRect(); return [b.width / innerWidth, b.bottom / innerHeight, !g.inert && g.classList.contains('is-on')] as const })
+    same([wide > 0.8, bottom < 1, isUsable], [true, true, true], `it fills the window (${wide.toFixed(2)}, down to ${bottom.toFixed(2)}) and can be used`)
+    if (back === 'Escape') await page.keyboard.press('Escape')
+    else await page.locator('.close').tap()
+    await wait(page, 'the phone back', () => !document.documentElement.classList.contains('is-close'))
+    await arrive(page, 'guitar', 'First Frets')
+    await page.waitForTimeout(700)
+  }
+})
+
+// ---- what went wrong once ----
+for (const gap of [350, 600, 900]) check(`going on ${gap} ms after coming to a stop, the next one still gets its app`, LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await page.waitForTimeout(gap)
+  await visit(page, 'run')
+  await arrive(page, 'run', 'Bib 5K')
+})
+check('held while it turns into another app, it is that app when let go', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await arrive(page, 'guitar', 'First Frets')
+  await visit(page, 'run')
+  await page.waitForTimeout(120)
+  const { x, y } = await page.evaluate(() => { const b = document.querySelector('#run .slot')!.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 60, y, { steps: 5 })
+  await page.waitForTimeout(120)
+  await page.mouse.up()
+  await arrive(page, 'run', 'Bib 5K')
+})
+check('with less motion, a drag beside the phone leaves its app alone', { ...LAPTOP, reducedMotion: 'reduce' }, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await arrive(page, 'guitar', 'First Frets')
+  const box = await page.evaluate(() => { const b = document.querySelector('.glass')!.getBoundingClientRect(); return { x: b.right + 8, y: b.top + b.height / 2 } })
+  await page.mouse.move(box.x, box.y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 80, box.y, { steps: 6 })
+  await page.mouse.up()
+  same((await at(page)).app, 'First Frets', 'the app')
+})
+check('with less motion and a slow app, moving on still ends with the right one', { ...LAPTOP, reducedMotion: 'reduce' }, async page => {
+  await page.route('**/live/guitar/**', async r => { await Bun.sleep(2500); await r.continue().catch(() => {}) })
+  await open(page)
+  await visit(page, 'guitar')
+  await page.waitForTimeout(900)
+  await visit(page, 'run')
+  await arrive(page, 'run', 'Bib 5K')
+})
+check('a stroke over the strings beside the phone doesn’t turn it', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await arrive(page, 'guitar', 'First Frets')
+  const box = await page.evaluate(() => { const b = document.querySelector('.glass')!.getBoundingClientRect(); return { x: b.right + 26, y: b.top + b.height / 2 } })
+  await page.mouse.move(box.x, box.y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 120, box.y, { steps: 6 })
+  same([(await at(page)).app, await page.evaluate(() => document.documentElement.classList.contains('is-turning'))], ['First Frets', false], 'the app, and whether it turns')
+  await page.mouse.up()
+})
+check('someone using the phone isn’t interrupted by the next app', LAPTOP, async page => {
+  await open(page)
+  await arrive(page, 'top', 'First Frets')
+  const box = await page.evaluate(() => { const b = document.querySelector('.glass')!.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })
+  await page.mouse.move(box.x, box.y, { steps: 4 })
+  await page.waitForTimeout(7000)
+  same(await at(page), { place: 'top', app: 'First Frets' }, 'after 7 s')
+})
+check('asking while it is showing itself off is heard, and what is being written stays', LAPTOP, async page => {
+  const sending = () => wait(page, 'its own turn', () => document.querySelector('.ask')!.classList.contains('is-sent'))
+  await open(page)
+  await sending()
+  await page.getByRole('button', { name: 'Keep basil alive' }).click()
+  await arrive(page, 'top', 'Balcony')
+  await page.reload()
+  await sending()
+  await page.locator('#need').click()
+  await page.keyboard.type('I want to spea')
+  await page.waitForTimeout(1600)
+  same(await page.locator('#need').inputValue(), 'I want to spea', 'the words')
+})
+check('on a phone it says so when it can’t', PHONE, async page => {
+  await open(page)
+  await page.locator('#need').fill('I want to bake bread')
+  await page.keyboard.press('Enter')
+  await wait(page, 'an answer to see', () => { const a = document.querySelector('.answer')!, b = a.getBoundingClientRect(); return a.textContent!.includes('needs the app itself') && b.height > 20 && b.top > 0 && b.bottom < innerHeight })
+})
+check('close up, the app stays as it was left and nothing behind it can be reached', PHONE, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await arrive(page, 'guitar', 'First Frets')
+  await page.locator('.cover').evaluate((b: HTMLElement) => b.click())
+  await page.waitForTimeout(700)
+  const look = () => page.evaluate(() => ({ role: document.querySelector('.stage')!.getAttribute('role'), behind: [...document.querySelectorAll<HTMLElement>('header, .stop')].some(e => !e.inert), focus: document.activeElement!.className, tab: document.querySelector('.glass.is-on .ph:not([hidden]) [aria-selected=true]')?.textContent?.trim() }))
+  same(await look(), { role: 'dialog', behind: false, focus: 'ph', tab: 'Chords' }, 'close')
+  await press(page, '[role=tab]', 'tune')
+  await page.waitForTimeout(300)
+  await page.locator('.close').tap()
+  await page.waitForTimeout(700)
+  const { role, behind, focus, tab } = await look()
+  same([role, behind, focus.startsWith('cover'), tab], [null, true, true, 'Tune'], 'back')
+})
+check('a finger along the runs is followed, and one going down the page isn’t the phone’s', PHONE, async page => {
+  await open(page)
+  await visit(page, 'run')
+  await arrive(page, 'run', 'Bib 5K')
+  const drag = (selector: string, dx: number, dy: number) => page.evaluate(([s, dx, dy]) => {
+    const el = document.querySelector(s as string)!, b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2
+    const at = (type: string, k: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true, buttons: type === 'pointerup' ? 0 : 1, clientX: x + (dx as number) * k, clientY: y + (dy as number) * k }))
+    at('pointerdown', 0)
+    for (let k = 1; k <= 8; k++) at('pointermove', k / 8)
+    const isTurning = document.documentElement.classList.contains('is-turning')
+    at('pointerup', 1)
+    return isTurning
+  }, [selector, dx, dy])
+  same(await drag('.cover', 14, -70), false, 'turning, going up the page')
+  same((await at(page)).app, 'Bib 5K', 'the app')
+  same(await drag('.cover', 70, -8), true, 'turning, going across')
+  await drag('.runs', 150, 0)
+  same(Number(await page.locator('.runs .bib b').textContent()) > 20, true, `the run is ${await page.locator('.runs .bib b').textContent()}`)
+})
+check('its things taken from it, the drawing comes back as it was', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await arrive(page, 'guitar', 'First Frets')
+  await page.evaluate(() => { const gl = document.querySelector<HTMLCanvasElement>('.stage > canvas')!.getContext('webgl2')!, x = gl.getExtension('WEBGL_lose_context')!; x.loseContext(); setTimeout(() => x.restoreContext(), 600) })
+  await wait(page, 'the app off a phone that isn’t there', () => !document.querySelector('.glass.is-on'))
+  await arrive(page, 'guitar', 'First Frets')
+  // And when it doesn't come back, there is a flat phone.
+  await page.evaluate(() => document.querySelector<HTMLCanvasElement>('.stage > canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await wait(page, 'a flat phone', () => document.querySelector('.stage > .flat') !== null)
+  await arrive(page, 'guitar', 'First Frets')
+  await visit(page, 'run')
+  await arrive(page, 'run', 'Bib 5K')
+})
+check('any way of asking for the song changes the page', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'change')
+  await arrive(page, 'change', 'First Frets')
+  await press(page, '.ph-face')
+  await page.waitForTimeout(400)
+  await page.evaluate(() => { const f = document.querySelector<HTMLInputElement>('.glass.is-on .ph:not([hidden]) .ph-field')!; f.value = 'Put Twinkle first'; f.dispatchEvent(new Event('input', { bubbles: true })); f.form!.requestSubmit() })
+  await hasSong(page, true)
+  await wait(page, 'the page changed', () => document.querySelector('#change')!.classList.contains('is-changed'))
+})
+/** What the app on the phone shows. */
+const shows = (page: Page, path: string, what: RegExp) => page.frames().find(f => f.url().includes(path))!.waitForFunction(([s, f]) => new RegExp(s!, f).test(document.body.innerText), [what.source, what.flags], { timeout: 4000 })
+  .catch(async () => { throw new Error(`the app never showed ${what}, but ${JSON.stringify((await page.frames().find(f => f.url().includes(path))!.locator('body').innerText()).slice(0, 160))}`) })
+/** Takes the phone by its edge and lets go of it again. */
+const turn = async (page: Page) => {
+  const box = await page.evaluate(() => { const b = document.querySelector('.glass')!.getBoundingClientRect(); return { x: b.right + 5, y: b.top + b.height / 2 } })
+  await page.mouse.move(box.x, box.y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 40, box.y, { steps: 6 })
+  await page.waitForTimeout(120)
+  await page.mouse.up()
 }
-check('open Tune four times and it is offered first, then undone', LAPTOP, async page => {
+check('a run that is going isn’t stopped by the pointer leaving over the bars', LAPTOP, async page => {
   await open(page)
-  await page.locator('.giant').scrollIntoViewIfNeeded()
-  const tab = (name: string) => page.locator('.giant .tb').getByRole('tab', { name })
-  const order = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.giant .tb-tab')].map(b => ({ n: b.textContent!.trim(), x: b.getBoundingClientRect().left })).sort((a, b) => a.x - b.x).map(b => b.n))
-  const was = await order()
-  for (let i = 0; i < 4; i++) { await tab('Tune').click(); await tab('Chords').click() }
-  await wait(page, 'an offer', () => document.querySelector('.nudge.is-on p')?.textContent?.includes('Put it first?'))
-  await page.getByRole('button', { name: 'Put it first' }).click()
-  await page.waitForTimeout(700)
-  same((await order())[0], 'Tune', 'the first tab')
-  await page.getByRole('button', { name: 'Undo' }).last().click()
-  await page.waitForTimeout(700)
-  same(await order(), was, 'the tabs after Undo')
+  await visit(page, 'run')
+  await arrive(page, 'run', 'Bib 5K')
+  const frame = page.frames().find(f => f.url().includes('/live/run/run'))!
+  await frame.evaluate(() => [...document.querySelectorAll<HTMLElement>('button, [role=button], [onclick]')].find(b => /\d:\d\d/.test(b.innerText))!.click())
+  await shows(page, '/live/run/run', /to pause/i)
+  const box = (await page.locator('.runs').boundingBox())!
+  await page.mouse.move(box.x + box.width - 4, box.y + box.height - 60)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 60, { steps: 10 })
+  await page.waitForTimeout(300)
+  same(Number(await page.locator('.runs .bib b').textContent()) > 8, true, 'the number beside the phone moved')
+  await shows(page, '/live/run/run', /week 1, day 1[^]*to pause/i)
 })
-check('the header leaves going down and comes back going up', LAPTOP, async page => {
+check('turned by its edge, the app is as it was left', LAPTOP, async page => {
   await open(page)
-  const header = (isThere: boolean) => page.waitForFunction(t => document.querySelector('header')!.getBoundingClientRect().bottom > 20 === t, isThere, { timeout: 5000 }).catch(() => { throw new Error(`the header never ${isThere ? 'came' : 'left'}`) })
-  await header(true)
-  await page.evaluate(() => scrollTo({ top: 1400, behavior: 'instant' }))
-  await header(false)
-  await page.evaluate(() => scrollBy({ top: -200, behavior: 'instant' }))
-  await header(true)
+  await visit(page, 'run')
+  await arrive(page, 'run', 'Bib 5K')
+  const box = (await page.locator('.runs').boundingBox())!
+  await page.mouse.move(box.x + box.width * (9.5 / 27), box.y + box.height - 20)
+  await shows(page, '/live/run/run', /week 4, day 1/i)
+  await press(page, '[role=tab]', 'plan')
+  await turn(page)
+  await wait(page, 'the app off while it turns', () => !document.querySelector('.glass.is-on'))
+  await arrive(page, 'run', 'Bib 5K')
+  same(await page.evaluate(() => document.querySelector('.glass.is-on .ph:not([hidden]) [aria-selected=true]')!.textContent!.trim()), 'Plan', 'the tab')
+  await press(page, '[role=tab]', 'run')
+  await shows(page, '/live/run/run', /week 4, day 1/i)
 })
+check('Undo it takes the song away and nothing else, even while she is thinking', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'change')
+  await arrive(page, 'change', 'First Frets')
+  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
+  await hasSong(page, true)
+  await press(page, '.ph-face')
+  await page.waitForTimeout(400)
+  await press(page, '.ph-ideas button', 'dark')
+  await page.waitForTimeout(150)
+  await page.getByRole('button', { name: 'Undo it' }).click()
+  await hasSong(page, false)
+  await wait(page, 'the first words back', () => !document.querySelector('#change')!.classList.contains('is-changed'))
+  await press(page, '.ph-face')
+  await wait(page, 'light to be offered, so it is still dark', () => [...document.querySelectorAll('.glass.is-on .ph:not([hidden]) .ph-ideas button')].some(b => /light/i.test(b.textContent!)))
+})
+check('watering the basil leaves the other pots in the app', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'basil')
+  await arrive(page, 'basil', 'Balcony')
+  // As a screen saves it.
+  await page.frames().find(f => f.url().includes('/live/plants/water'))!.evaluate(() => {
+    const pots = [{ id: 'basil', name: 'Basil', kind: 'Basil', days: 1, lastWatered: null }, { id: 'other', name: 'By the door', kind: 'Basil', days: 1, lastWatered: null }]
+    parent.postMessage(JSON.stringify({ t: 'save', data: { pots } }), '*')
+  })
+  await page.waitForTimeout(200)
+  await page.locator('.water').click()
+  await press(page, '[role=tab]', 'pots')
+  await page.waitForTimeout(16_000)
+  await shows(page, '/live/plants/pots', /by the door/i)
+})
+check('turned on its side while it is close up, the app stays as it is', PHONE, async page => {
+  await open(page)
+  await visit(page, 'change')
+  await arrive(page, 'change', 'First Frets')
+  await page.locator('.cover').evaluate((b: HTMLElement) => b.click())
+  await page.waitForTimeout(500)
+  await press(page, '[role=tab]', 'tune')
+  await page.evaluate(() => { const been: string[] = []; Object.assign(window, { been }); for (const s of document.querySelectorAll('.stop')) new MutationObserver(() => { if (s.classList.contains('is-here')) been.push(s.id) }).observe(s, { attributeFilter: ['class'] }) })
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.waitForTimeout(900)
+  same(await page.evaluate(() => ({ been: (window as unknown as { been: string[] }).been, tab: document.querySelector('.glass.is-on .ph:not([hidden]) [aria-selected=true]')?.textContent?.trim(), focus: document.activeElement!.className })), { been: [], tab: 'Tune', focus: 'ph' }, 'after turning')
+  await page.locator('.close').click()
+  await page.waitForTimeout(500)
+  same((await at(page)).place, 'change', 'the stop')
+})
+check('the name fits the page when its letters come late', LAPTOP, async page => {
+  await page.route('**/*.woff2', async r => { await Bun.sleep(2500); await r.continue().catch(() => {}) })
+  await open(page)
+  await visit(page, 'early')
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(800)
+  const { left, right } = await page.evaluate(() => { const b = [...document.querySelector('.huge')!.children].map(e => e.getBoundingClientRect()); return { left: b[0]!.left, right: innerWidth - b.at(-1)!.right } })
+  same([left > 20 && left < 90, right > 0 && right < 90], [true, true], `the name, ${left.toFixed()} from the left and ${right.toFixed()} from the right`)
+})
+check('a song added before the live phone is here is still there when it comes', LAPTOP, async page => {
+  await page.route('**/screens/start.webp', async r => { await Bun.sleep(3000); await r.continue().catch(() => {}) })
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  await visit(page, 'change')
+  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
+  await wait(page, 'the page live', () => document.documentElement.classList.contains('is-live'))
+  await arrive(page, 'change', 'First Frets')
+  await hasSong(page, true)
+  same(await page.evaluate(() => [document.querySelector('#change')!.classList.contains('is-changed'), document.documentElement.style.getPropertyValue('--bg')]), [true, '#141C5E'], 'the page')
+})
+check('two asked for in a row: no old words come back, and every word ends in the last colour', LAPTOP, async page => {
+  await open(page)
+  const back = await page.evaluate(async () => {
+    const press = (go: string) => document.querySelector<HTMLElement>(`[data-go=${go}]`)!.click(), rest = (ms: number) => new Promise(done => setTimeout(done, ms))
+    const hole = (el: Element) => Number(/transparent ([\d.]+)px|rgba\(0, 0, 0, 0\) ([\d.]+)px/.exec(getComputedStyle(el).maskImage)?.slice(1).find(Boolean) ?? 0)
+    const first = document.querySelector('.line')!.firstElementChild!
+    let most = 0, worst = 0, isOver = false
+    const look = () => { if (first.isConnected) { const r = hole(first); worst = Math.max(worst, most - r); most = Math.max(most, r) } if (!isOver) requestAnimationFrame(look) }
+    look()
+    press('guitar')
+    await rest(450)
+    press('run')
+    await rest(2200)
+    isOver = true
+    return { most, worst }
+  })
+  same([back.most > 100, back.worst < 2], [true, true], `the hole in the first line ${JSON.stringify(back)}`)
+  same(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.mark, .lead, .line > :last-child')].slice(0, 5).map(e => [getComputedStyle(e).color, e.classList.contains('is-inking')].join())), Array(5).fill('rgb(58, 8, 32),false'), 'the words')
+})
+check('what is said beside her keeps its old colour until the new one is under it', LAPTOP, async page => {
+  await open(page)
+  const seen = await page.evaluate(() => new Promise<string>(done => {
+    const lead = document.querySelector<HTMLElement>('.lead')!, look = () => (lead.classList.contains('is-inking') ? done(lead.style.backgroundImage) : requestAnimationFrame(look))
+    document.querySelector<HTMLElement>('[data-go=guitar]')!.click()
+    look()
+  }))
+  same([/^radial-gradient\([^#]*(rgb\(255, 234, 242\)|#FFEAF2)/i.test(seen), /linear-gradient\((rgb\(29, 20, 7\)|#1D1407)/i.test(seen)], [true, true], `new inside, old outside: ${seen}`)
+})
+check('from its side to upright the plates get their own size', { ...PHONE, viewport: { width: 844, height: 390 } }, async page => {
+  await open(page)
+  await visit(page, 'spanish')
+  await arrive(page, 'spanish', 'En Casa')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForTimeout(500)
+  same(await page.evaluate(() => Math.round(document.querySelector<HTMLElement>('.plate')!.offsetWidth)) > 78, true, 'plates as large as on an upright phone')
+})
+check('its things taken from it while nobody looks, there is a phone again after', LAPTOP, async page => {
+  await open(page)
+  await visit(page, 'guitar')
+  await arrive(page, 'guitar', 'First Frets')
+  const hide = (is: boolean) => page.evaluate(is => { Object.defineProperty(document, 'hidden', { value: is, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, is)
+  await hide(true)
+  await page.evaluate(() => document.querySelector<HTMLCanvasElement>('.stage > canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await page.waitForTimeout(3000)
+  await hide(false)
+  await wait(page, 'a flat phone', () => document.querySelector('.stage > .flat') !== null)
+  await arrive(page, 'guitar', 'First Frets')
+})
+check('what there is to play with stays with the phone until the colour changes', LAPTOP, async page => {
+  await open(page)
+  for (const [id, toy, next] of [['guitar', '.strings', 'run'], ['run', '.runs', 'spanish'], ['basil', '.basil', 'change']] as const) {
+    await visit(page, id)
+    await arrive(page, id)
+    await page.evaluate(id => scrollTo({ top: document.getElementById(id)!.getBoundingClientRect().top + scrollY - innerHeight * 0.55, behavior: 'instant' }), next)
+    await page.waitForTimeout(300)
+    same([(await at(page)).place, await page.evaluate(s => Math.round(document.querySelector(s)!.getBoundingClientRect().bottom - innerHeight), toy)], [id, 0], `${toy} at the foot of the window`)
+  }
+})
+check('the keyboard going to a toy out of sight goes to its stop', LAPTOP, async page => {
+  await open(page)
+  await page.locator('.runs input').focus()
+  await arrive(page, 'run', 'Bib 5K')
+})
+check('with the keyboard the phone can be used where it stands, and left again', LAPTOP, async page => {
+  await open(page)
+  for (const [id, words, app] of [['guitar', 'Use the guitar app', 'First Frets'], ['basil', 'Use the plant app', 'Balcony']] as const) {
+    await visit(page, id)
+    await arrive(page, id, app)
+    const use = page.locator(`#${id}`).getByRole('button', { name: words })
+    await use.focus()
+    await page.keyboard.press('Enter')
+    same(await page.evaluate(() => document.activeElement!.getAttribute('aria-label')), app, 'what has the keyboard')
+    await page.keyboard.press('Escape')
+    same(await use.evaluate(b => b === document.activeElement), true, 'back on the button')
+  }
+  await visit(page, 'change')
+  await arrive(page, 'change', 'First Frets')
+  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).focus()
+  await page.keyboard.press('Enter')
+  await wait(page, 'the other button with the keyboard', () => document.activeElement?.textContent === 'Undo it')
+  same(await page.locator('[data-told]').textContent(), 'Now it has a song.', 'what is told')
+})
+check('if the drawing never comes, the page still answers', LAPTOP, async page => {
+  await page.route(/_astro\/(show|scene)\.[^/]*js/, r => r.abort())
+  await page.goto(url, { waitUntil: 'load' })
+  same(await page.locator('.ghost').textContent(), 'I want to learn guitar', 'the bar')
+  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).click()
+  same([await page.getByRole('heading', { name: 'Now it has a' }).isVisible(), await page.locator('#change .slot img').getAttribute('src')], [true, '/screens/night.webp'], 'the song')
+})
+for (const [w, h] of [[427, 240], [640, 320], [844, 340], [320, 568]] as const) check(`at ${w} by ${h} nothing to press is off the page`, { viewport: { width: w, height: h } }, async page => {
+  await open(page)
+  await page.waitForTimeout(400)
+  same(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main :is(a, button, input:not(.trap))')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 1 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.stage, .nudge') && (b.left < -2 || b.right > innerWidth + 2) }).map(e => e.textContent || e.id)), [], 'off the page')
+})
+
+// ---- the waitlist ----
 for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as const) {
   check(`the waitlist: the form answers on ${size}`, options, async page => {
     await open(page)
     await page.getByRole('link', { name: 'Join the waitlist' }).click()
-    await arrive(page, 'early', '')
+    await arrive(page, 'early')
     await wait(page, 'the field focused', () => document.activeElement?.id === 'email')
     const said = (words: string) => page.waitForFunction(w => document.querySelector('[data-said]')!.textContent === w, words, { timeout: 8000 }).catch(async () => { throw new Error(`it says “${await page.locator('[data-said]').textContent()}”, not “${words}”`) })
     await page.locator('#email').fill('nobody')
@@ -264,171 +671,174 @@ for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as cons
     await page.locator('#email').fill('someone@example.com')
     await page.keyboard.press('Enter')
     await said('You’re on the list.')
+    // The tick comes up first: pressed on its way, Playwright scrolls the page to get at it.
+    await page.waitForTimeout(900)
     await page.locator('.last [type=submit]').click()
     await said('You’re already on the list.')
     const box = await page.evaluate(() => { const a = document.querySelector('[data-said]')!.getBoundingClientRect(), f = document.querySelector('footer')!.getBoundingClientRect(); return { bottom: a.bottom, window: innerHeight, isOver: a.bottom > f.top && f.top < innerHeight && a.right > f.left && a.width > 0 && f.top < a.bottom } })
     same(box.bottom < box.window, true, `the answer is on the screen (${JSON.stringify(box)})`)
   })
 }
-for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE], ['a laptop, with less motion', { ...LAPTOP, reducedMotion: 'reduce' }]] as const) {
-  check(`she is glad when someone joins on ${size}`, options, async page => {
+for (const [size, options] of [['a laptop', LAPTOP], ['a laptop, with less motion', { ...LAPTOP, reducedMotion: 'reduce' }]] as const) {
+  check(`joining shows in the bar on ${size}`, options, async page => {
     await open(page)
     await visit(page, 'early')
-    await arrive(page, 'early', '')
+    await arrive(page, 'early')
+    await page.waitForTimeout(500)
     await page.locator('#email').fill('someone@example.com')
-    await page.waitForTimeout(700)
-    const [before, after] = await page.evaluate(async () => {
-      const $ = <T extends Element = HTMLElement>(css: string) => document.querySelector<T>(css)!
-      const sun = $('.sun'), canvas = $<HTMLCanvasElement>('.sun canvas'), form = $<HTMLFormElement>('.last form'), button = $('.last [type=submit]')
-      const next = () => new Promise(requestAnimationFrame), top = () => sun.getBoundingClientRect().top
-      /** How much of her is white: her eyes. */
-      const eyes = () => {
-        const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-        let n = 0
-        for (let i = 0; i < data.length; i += 4) if (Math.min(data[i]!, data[i + 1]!, data[i + 2]!, data[i + 3]!) > 250) n++
-        return n
-      }
-      const isInside = (el: Element) => {
-        const a = el.getBoundingClientRect(), b = button.getBoundingClientRect()
-        return a.height > 0 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 3
-      }
-      const look = async () => {
-        let open = 0
-        // The widest of some, since she may blink.
-        for (let i = 0; i < 30; i++) { open = Math.max(open, eyes()); await next() }
-        return { eyes: open, words: [...button.querySelectorAll('span')].some(isInside), tick: isInside(button.querySelector('svg')!), warm: new DOMMatrix(getComputedStyle($('.last .bar-warm'), '::before').transform).a }
-      }
-      const before = await look(), start = top()
-      let highest = start
-      form.requestSubmit()
-      for (const end = performance.now() + 1700; performance.now() < end; await next()) highest = Math.min(highest, top())
-      return [before, { ...await look(), jump: (start - highest) / (sun.clientHeight * 0.368) }] as const
+    const look = () => page.evaluate(() => {
+      const button = document.querySelector('.last [type=submit]')!.getBoundingClientRect(), isIn = (el: Element) => { const a = el.getBoundingClientRect(); return a.height > 0 && Math.abs(a.top + a.height / 2 - button.top - button.height / 2) < 3 }
+      return { words: [...document.querySelectorAll('.last [type=submit] span')].some(isIn), tick: isIn(document.querySelector('.last [type=submit] svg')!), isFull: new DOMMatrix(getComputedStyle(document.querySelector('.last .bar-warm')!, '::before').transform).a > 1 }
     })
-    const seen = JSON.stringify({ before, after })
-    same([before.words, before.tick, after.words, after.tick], [true, false, false, true], `the words in the button and the tick, before and after: ${seen}`)
-    same([before.warm < 0.9, after.warm >= 1], [true, true], `her light along the bar, all of it once it is sent: ${seen}`)
-    same(after.eyes < before.eyes * 0.8, true, `her eyes smile: ${seen}`)
-    same('reducedMotion' in options ? after.jump === 0 : after.jump > 0.2 && after.jump < 0.4, true, `how high she jumps, in heads: ${seen}`)
-    // On a phone its keyboard would be in front of her.
-    same(await page.evaluate(() => document.activeElement?.id === 'email'), size !== 'a phone', 'the field still focused')
-    await page.locator('#email').fill('another@example.com')
-    await wait(page, 'the words back in the button', () => !document.querySelector('.last [data-state]') && [...document.querySelectorAll('.last [type=submit] span')].some(s => { const a = s.getBoundingClientRect(), b = s.parentElement!.getBoundingClientRect(); return a.height > 0 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 3 }), 2000)
+    same(await look(), { words: true, tick: false, isFull: false }, 'before')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(1500)
+    same(await look(), { words: false, tick: true, isFull: true }, 'after')
   })
 }
-check('an address of some length can be read in the box on a phone', PHONE, async page => {
-  await open(page)
-  await visit(page, 'early')
-  await arrive(page, 'early', '')
-  await page.locator('#email').fill('firstname.last@example.com')
-  const [long, wide] = await page.evaluate(() => { const el = document.querySelector<HTMLInputElement>('#email')!; return [el.scrollWidth, el.clientWidth] })
-  same(long! <= wide!, true, `the address is ${long} px long and the box ${wide}`)
-})
 check('offline, the address stays in the box', LAPTOP, async page => {
   await open(page)
   await page.getByRole('link', { name: 'Join the waitlist' }).click()
-  await arrive(page, 'early', '')
+  await arrive(page, 'early')
   await page.route('**/api/waitlist', r => r.abort())
   await page.locator('#email').fill('someone@example.com')
   await page.keyboard.press('Enter')
   await wait(page, 'a reason', () => /didn’t go through|offline/.test(document.querySelector('[data-said]')!.textContent!))
   same(await page.locator('#email').inputValue(), 'someone@example.com', 'the address')
 })
+for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as const) {
+  check(`sent without script, the answer is on the screen on ${size}`, options, async page => {
+    for (const [path, id] of [['?wl=bad#wl-bad', 'wl-bad'], ['?joined=1#joined', 'joined']] as const) {
+      await open(page, path)
+      await arrive(page, 'early')
+      await page.waitForFunction(id => { const el = document.getElementById(id)!, b = el.getBoundingClientRect(); return b.height > 0 && b.top > 0 && b.bottom < innerHeight && el.checkVisibility({ opacityProperty: true }) }, id, { timeout: 4000 }).catch(() => { throw new Error(`never saw #${id}`) })
+    }
+  })
+}
+
+// ---- getting about ----
 check('the keyboard alone gets everywhere', LAPTOP, async page => {
   await open(page)
   const seen: string[] = []
   for (let i = 0; i < 90; i++) {
     await page.keyboard.press('Alt+Tab') // WebKit's own key for every link and button
-    // The film may first have to go to where it is.
     const now = await page.evaluate(async () => {
       const el = document.activeElement as HTMLElement | null
       if (!el || el === document.body) return ''
-      const isSeen = () => { const box = el.getBoundingClientRect(); return box.width > 0 && box.bottom > 0 && box.top < innerHeight && !el.closest('.words:not(.is-here)') && el.checkVisibility({ opacityProperty: true }) }
+      const isSeen = () => { const box = el.getBoundingClientRect(); return box.width > 0 && box.bottom > 0 && box.top < innerHeight && (el.matches('.runs input') || el.checkVisibility({ opacityProperty: true })) }
       for (let i = 0; i < 40 && !isSeen(); i++) await new Promise(done => setTimeout(done, 50))
-      const near = el.closest('.beat, .over, header'), name = el.getAttribute('aria-label') ?? el.textContent!.trim().slice(0, 30)
+      const near = el.closest('.stop, header'), name = el.getAttribute('aria-label') ?? el.textContent!.trim().slice(0, 30)
       return `${near?.id || near?.tagName || ''}|${name || el.id}|${isSeen() ? 'seen' : 'NOT SEEN'}`
     })
     if (now && !seen.includes(now)) seen.push(now)
     if (now.includes('Privacy')) break
   }
-  const lost = seen.filter(s => s.endsWith('NOT SEEN'))
   if (process.env.SAY) console.log(seen.join('\n'))
-  same(lost, [], 'focused but out of sight')
-  for (const x of ['Elpis', 'Go', 'Learn guitar', 'Add Twinkle Twinkle', 'Join the waitlist', 'Privacy']) if (!seen.some(s => s.includes(x))) throw new Error(`never reached ${x}: ${seen.join(', ')}`)
+  same(seen.filter(s => s.endsWith('NOT SEEN')), [], 'focused but out of sight')
+  for (const x of ['Elpis', 'Go', 'Learn guitar', 'A run in the plan', 'Mucho gusto', 'Water it', 'Add Twinkle Twinkle', 'Join the waitlist', 'Privacy']) if (!seen.some(s => s.includes(x))) throw new Error(`never reached ${x}: ${seen.join(', ')}`)
 })
-check('the field that comes after the questions is shown when the keyboard gets to it', LAPTOP, async page => {
+for (const id of ['basil', 'questions']) check(`an address with #${id} in it opens there`, LAPTOP, async page => {
+  await open(page, `#${id}`)
+  await arrive(page, id)
+  const top = await page.evaluate(id => document.getElementById(id)!.getBoundingClientRect().top, id)
+  same(Math.abs(top) < 4, true, `its top is at the top (${top})`)
+})
+for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as const) {
+  check(`nothing out of sight takes a press, on ${size}`, options, async page => {
+    await open(page)
+    for (const id of ['top', 'guitar', 'spanish', 'basil', 'change', 'early']) {
+      await visit(page, id)
+      await arrive(page, id)
+      await page.waitForTimeout(1300)
+      const hidden = await page.evaluate(() => {
+        const found = new Set<string>()
+        for (let y = 6; y < innerHeight; y += 12) for (let x = 6; x < innerWidth; x += 12) {
+          const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('a, button, input, form')
+          if (el && !el.matches('.runs input') && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) found.add(el.textContent!.trim() || el.id)
+        }
+        return [...found]
+      })
+      same(hidden, [], `pressed at ${id}`)
+    }
+  })
+}
+
+// ---- windows of other sizes ----
+for (const [size, options] of [['a very small phone', { ...PHONE, viewport: { width: 320, height: 568 } }], ['a phone', PHONE], ['a tablet', { viewport: { width: 820, height: 1180 } }], ['a wide screen', { viewport: { width: 1920, height: 1080 } }]] as const) {
+  check(`nothing sticks out sideways or lies over the words on ${size}`, options, async page => {
+    await open(page)
+    for (const id of STOPS) {
+      await visit(page, id)
+      await arrive(page, id)
+      await page.waitForTimeout(250)
+      same(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollX === 0), true, `${id} fits`)
+      const over = await page.evaluate(id => {
+        const slot = document.querySelector(`#${id} .slot`)?.getBoundingClientRect()
+        if (!slot || id === 'early') return []
+        return [...document.querySelectorAll(`#${id} :is(.words p, .act, .says p, .plate, .water)`)].filter(el => { const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return b.width > 0 && b.right > slot.left + 4 && b.left < slot.right - 4 && b.bottom > slot.top + 4 && b.top < slot.bottom - 4 }).map(el => el.textContent!.slice(0, 30))
+      }, id)
+      same(over, [], `under the phone at ${id}`)
+    }
+  })
+}
+/** How far down the window something is, as a share of its height. */
+const down = (page: Page, selector: string, n = 0) => page.evaluate(([s, n]) => document.querySelectorAll(s)[n]!.getBoundingClientRect().top / innerHeight, [selector, n] as const)
+for (const [what, selector, n] of [['“I notice”', '.notice h2', 0], ['the first question', 'dt', 0], ['a question near the end', 'dt', 6]] as const) {
+  check(`in a window of another size, a reader of ${what} is still there`, LAPTOP, async page => {
+    await open(page)
+    await page.evaluate(([s, n]) => scrollBy({ top: document.querySelectorAll(s)[n]!.getBoundingClientRect().top - 185, behavior: 'instant' }), [selector, n] as const)
+    await page.waitForTimeout(200)
+    for (const [width, height] of [[1280, 801], [1280, 760], [1024, 640], [600, 900], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(500)
+      const is = await down(page, selector, n)
+      same(is > 0.15 && is < 0.35, true, `at ${width} by ${height} it is ${is.toFixed(2)} down the window`)
+    }
+  })
+}
+for (const [width, height] of [[844, 340], [667, 325], [853, 533], [1440, 560], [1366, 610], [1280, 680], [1440, 760]] as const) {
+  check(`a short window, ${width} by ${height}: nothing is cut off`, { viewport: { width, height } }, async page => {
+    await open(page)
+    const spans = (selectors: string[]) => page.evaluate(s => s.map(x => { const b = document.querySelector(x)!.getBoundingClientRect(); return [x, Math.round(b.top), Math.round(b.bottom)] as const }), selectors)
+    const header = (await spans(['.mark']))[0]![2]
+    for (const [what, top, bottom] of await spans(['.hero .lines', '.lead', '.ask', '.ready'])) if (top < header - 26 || bottom > height) throw new Error(`${what} is at ${top} to ${bottom}`)
+    for (const id of ['guitar', 'run', 'spanish', 'basil', 'change']) {
+      await visit(page, id)
+      await arrive(page, id)
+      await page.waitForTimeout(1100)
+      for (const [what, top, bottom] of await spans([`#${id} h2`, `#${id} .words p`])) if (top < 0 || bottom > height) throw new Error(`${what} is at ${top} to ${bottom}`)
+    }
+    await visit(page, 'early')
+    await arrive(page, 'early')
+    await page.locator('#email').fill('nobody')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(1100)
+    for (const [what, top, bottom] of await spans(['.last h2', '.last .bar', '[data-said]'])) if (top < 0 || bottom > height) throw new Error(`${what} is at ${top} to ${bottom}`)
+  })
+}
+
+// ---- less of everything ----
+check('less motion: every stop, every word and every live phone, and nothing moves by itself', { ...LAPTOP, reducedMotion: 'reduce' }, async page => {
   await open(page)
-  await page.evaluate(() => [...document.querySelectorAll('dd')].at(-1)!.scrollIntoView({ behavior: 'instant', block: 'center' }))
-  await page.waitForTimeout(300)
-  await page.evaluate(() => document.querySelector<HTMLElement>('#email')!.focus({ preventScroll: true }))
-  await arrive(page, 'early', '')
-})
-check('an address with a stop in it opens there', LAPTOP, async page => {
-  await open(page, '#basil')
-  await arrive(page, 'basil', '')
-})
-check('the address of the questions opens on them', LAPTOP, async page => {
-  await open(page, '#questions')
-  await page.waitForTimeout(400)
-  const top = await page.evaluate(() => Math.round(document.querySelector('#questions')!.getBoundingClientRect().top))
-  same(top >= 0 && top < 400, true, `the questions are at the top (${top})`)
-})
-check('from wide to tall and back, the visitor stays where they are', LAPTOP, async page => {
-  await open(page)
-  await visit(page, 'spanish')
-  await arrive(page, 'spanish', '')
-  await page.setViewportSize({ width: 600, height: 900 })
-  await wait(page, 'the tall film', () => document.documentElement.classList.contains('is-tall'))
-  await arrive(page, 'spanish', '')
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await wait(page, 'the wide film', () => !document.documentElement.classList.contains('is-tall'))
-  await arrive(page, 'spanish', '')
-})
-check('nothing sticks out sideways on a very small phone', { ...PHONE, viewport: { width: 320, height: 568 } }, async page => {
-  await open(page)
-  for (const id of ['top', 'guitar', 'run', 'spanish', 'basil', 'change', 'twinkle', 'questions', 'early']) {
-    if (id === 'top') await page.evaluate(() => scrollTo(0, 0))
-    else if (id === 'questions') await page.evaluate(() => document.querySelector('#questions')!.scrollIntoView({ behavior: 'instant' }))
-    else await visit(page, id)
-    await page.waitForTimeout(350)
-    same(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollX === 0), true, `${id} fits`)
+  await page.waitForTimeout(5000)
+  same(await colour(page), '#FFD23F', 'the colour, left alone')
+  for (const [id, app] of [['guitar', 'First Frets'], ['spanish', 'En Casa'], ['change', 'First Frets'], ['early', '']] as const) {
+    await visit(page, id)
+    await arrive(page, id, app)
+    same(await page.locator(`#${id} h2`).evaluate(el => getComputedStyle(el).opacity), '1', `the words at ${id}`)
   }
 })
-check('close up on a phone, and back', PHONE, async page => {
-  await open(page)
-  await visit(page, 'guitar')
-  await arrive(page, 'guitar', '')
-  await page.locator('.glass.is-on .cover').tap()
-  await wait(page, 'the phone close', () => document.querySelector('.stage')!.classList.contains('is-close'))
-  await page.waitForTimeout(900)
-  const wide = await page.evaluate(() => document.querySelector('.glass.is-close')!.getBoundingClientRect().width / innerWidth)
-  same(wide > 0.75, true, `it fills the window (${wide.toFixed(2)})`)
-  await page.locator('.close').tap()
-  await wait(page, 'the phone back', () => !document.querySelector('.stage')!.classList.contains('is-close'))
-  await arrive(page, 'guitar', '')
-})
-check('less motion: still pictures, live phones, every word', { ...LAPTOP, reducedMotion: 'reduce' }, async page => {
-  await open(page)
-  same(await page.evaluate(() => document.documentElement.classList.contains('is-still')), true, 'the film stands still')
-  await visit(page, 'run')
-  await arrive(page, 'run', '')
-  await page.waitForTimeout(700)
-  same(await page.evaluate(() => getComputedStyle(document.querySelector('#run .poster')!).opacity), '1', 'the picture there')
-})
-check('less motion: the first picture stays while the page moves on it', { ...LAPTOP, reducedMotion: 'reduce' }, async page => {
-  await open(page)
-  await page.evaluate(() => scrollTo({ top: 70, behavior: 'instant' }))
-  await page.waitForTimeout(500)
-  same(await page.evaluate(() => { const el = document.querySelector('#top .poster')!, { top, bottom } = el.getBoundingClientRect(); return [top, bottom === innerHeight, getComputedStyle(el).opacity, getComputedStyle(el).visibility] }), [0, true, '1', 'visible'], 'the picture')
-})
-check('less motion: after Enter the keyboard is on the phone at the song, not on the one before', { ...LAPTOP, reducedMotion: 'reduce' }, async page => {
-  await open(page)
-  await visit(page, 'change')
-  await arrive(page, 'change', 'First Frets')
-  await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).focus()
-  await page.keyboard.press('Enter')
-  await arrive(page, 'twinkle', 'First Frets')
-  await wait(page, 'the phone in focus', () => !!document.activeElement?.matches('.glass.is-on .ph'))
-  await hasSong(page, true)
+check('without drawing in depth: a flat phone, and all of it still works', LAPTOP, async page => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) { return String(a[0]).startsWith('webgl') ? null : real.apply(this, a) } as typeof HTMLCanvasElement.prototype.getContext
+  })
+  await page.goto(url)
+  await wait(page, 'a flat phone', () => !!document.querySelector('.is-live .flat img'))
+  await page.getByRole('button', { name: 'Run a 5K' }).click()
+  await arrive(page, 'top', 'Bib 5K')
+  await visit(page, 'spanish')
+  await arrive(page, 'spanish', 'En Casa')
 })
 check('without script nothing sticks out on a phone, or is offered that can’t answer', { ...PHONE, javaScriptEnabled: false }, async page => {
   await page.goto(url)
@@ -444,408 +854,6 @@ check('without script: every heading and the form', { ...LAPTOP, javaScriptEnabl
   await page.waitForLoadState()
   same(new URL(page.url()).hash, '#joined', 'the address after joining')
   same(await page.locator('#joined').isVisible(), true, 'the answer')
-})
-// ---- windows of other sizes ----
-/** How far down the window something is, as a share of its height. */
-const down = (page: Page, selector: string, n = 0) => page.evaluate(([s, n]) => document.querySelectorAll(s)[n]!.getBoundingClientRect().top / innerHeight, [selector, n] as const)
-for (const [what, selector, n] of [['“I notice”', '.notice h2', 0], ['the first question', 'dt', 0], ['a question near the end', 'dt', 6]] as const) {
-  check(`in a window of another size, a reader of ${what} is still there`, LAPTOP, async page => {
-    await open(page)
-    await page.evaluate(([s, n]) => scrollBy({ top: document.querySelectorAll(s)[n]!.getBoundingClientRect().top - 200, behavior: 'instant' }), [selector, n] as const)
-    await page.waitForTimeout(200)
-    for (const [width, height] of [[1280, 801], [1280, 760], [1024, 640], [600, 900], [1280, 800]] as const) {
-      await page.setViewportSize({ width, height })
-      await page.waitForTimeout(500)
-      const is = await down(page, selector, n)
-      same(is > 0.15 && is < 0.35, true, `at ${width} by ${height} it is ${is.toFixed(2)} down the window`)
-    }
-  })
-}
-for (const [width, height] of [[844, 340], [667, 325], [640, 400], [853, 533], [1440, 560], [1366, 610]] as const) {
-  check(`a short window, ${width} by ${height}: nothing is cut off`, { viewport: { width, height } }, async page => {
-    await open(page)
-    const spans = (selectors: string[]) => page.evaluate(s => s.map(x => { const b = document.querySelector(x)!.getBoundingClientRect(); return [x, Math.round(b.top), Math.round(b.bottom)] as const }), selectors)
-    for (const [what, top, bottom] of await spans(['.hero h1', '.lead', '.ask', '.ready'])) if (top < 0 || bottom > height) throw new Error(`${what} is at ${top} to ${bottom}`)
-    const [[, , header]] = await spans(['.mark']) as [readonly [string, number, number]], [[, h1]] = await spans(['.hero h1']) as [readonly [string, number, number]]
-    same(h1 >= header - 22, true, `the headline (${h1}) is clear of the header (${header})`)
-    await page.getByRole('link', { name: 'Join the waitlist' }).click()
-    await arrive(page, 'early', '')
-    await page.locator('#email').fill('nobody')
-    await page.keyboard.press('Enter')
-    for (const at of ['at the stop', 'at the end']) {
-      await page.waitForTimeout(300)
-      for (const [what, top, bottom] of await spans(['.last h2', '.last .bar', '[data-said]'])) if (top < 0 || bottom > height) throw new Error(`${at}, ${what} is at ${top} to ${bottom}`)
-      await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }))
-    }
-  })
-}
-check('the phone brought close is clear of the browser’s own bars', { ...PHONE, viewport: { width: 393, height: 659 } }, async page => {
-  await open(page)
-  // The stage is as high as the window is without the bars. Here there are none, so it is made higher.
-  await page.addStyleTag({ content: '.stage { height: 739px !important }' })
-  await page.setViewportSize({ width: 393, height: 660 })
-  await page.waitForTimeout(300)
-  await visit(page, 'run')
-  await arrive(page, 'run', 'Bib 5K')
-  await page.locator('.glass.is-on .cover').tap()
-  await page.waitForTimeout(1000)
-  const [bar, height] = await page.evaluate(() => [document.querySelector('.glass.is-close .ph-dock')!.getBoundingClientRect().bottom, innerHeight] as const)
-  same(bar <= height, true, `its bar ends at ${bar.toFixed(0)} of ${height}`)
-})
-check('behind an iPhone’s clock there is the film, not one flat colour', { ...PHONE, viewport: { width: 402, height: 812 }, screen: { width: 402, height: 874 } }, async page => {
-  await page.addInitScript(() => {
-    const supports = CSS.supports.bind(CSS) as (...a: string[]) => boolean
-    CSS.supports = (...a: string[]) => a[0] === '-webkit-touch-callout' || supports(...a)
-  })
-  await open(page)
-  // How WebKit decides it (LocalFrameView::fixedContainerEdges): one colour, if a fixed box as wide as the window and no taller reaches the middle of its top edge. It needn't have a colour of its own or take a click.
-  const bars = () => page.evaluate(() => {
-    const all = new CSSStyleSheet()
-    all.replaceSync('* { pointer-events: auto !important }')
-    document.adoptedStyleSheets = [all]
-    const found = new Set<string>()
-    for (let el of document.elementsFromPoint(innerWidth / 2, 4) as (Element | null)[]) {
-      for (; el; el = el.parentElement) {
-        const { position, opacity } = getComputedStyle(el), { width, height } = el.getBoundingClientRect()
-        if (position === 'fixed' && Number(opacity) > 0.05 && width > innerWidth * 0.9 && height < innerHeight * 1.05) found.add(el.className || el.tagName)
-      }
-    }
-    document.adoptedStyleSheets = []
-    return [...found]
-  })
-  const film = await page.evaluate(() => [...document.querySelectorAll('.stage, .picture')].map(el => el.getBoundingClientRect()).map(({ top, height }) => [top, height]))
-  same(film, [[-62, 936], [0, 812]], 'the film’s box and its picture')
-  for (const id of ['top', 'guitar', 'run', 'spanish', 'basil', 'change', 'twinkle', 'questions', 'early']) {
-    if (id !== 'top') await visit(page, id)
-    await page.waitForTimeout(700)
-    same(await bars(), [], `at ${id}, what Safari would take for a bar`)
-  }
-})
-check('turned and turned back while the other film is on its way, the first one stays', { ...PHONE, viewport: { width: 844, height: 390 } }, async page => {
-  await page.route('**/film/port-*.json', async r => { await Bun.sleep(1200); await r.continue() })
-  await open(page)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.waitForTimeout(350)
-  await page.setViewportSize({ width: 844, height: 390 })
-  await page.waitForTimeout(2200)
-  same(await page.evaluate(() => [document.documentElement.classList.contains('is-tall'), document.querySelector<HTMLCanvasElement>('.picture')!.width]), [false, 2560], 'the wide film')
-})
-
-for (const [words, id, app, seen] of [['Learn guitar', 'guitar', 'First Frets', ['top', 'guitar']], ['Speak Spanish', 'spanish', 'En Casa', ['run', 'spanish']]] as const) {
-  check(`turned on the way after “${words}”, it goes on from there and arrives`, PHONE, async page => {
-    await open(page)
-    await page.getByRole('button', { name: words }).click()
-    await page.waitForTimeout(1500)
-    await page.setViewportSize({ width: 844, height: 390 })
-    const been = await page.evaluate(async () => {
-      const been = new Set<string>()
-      for (const until = performance.now() + 3500; performance.now() < until; await new Promise(requestAnimationFrame)) been.add(document.querySelector('.words.is-here')?.closest('.beat')?.id ?? '')
-      return [...been].filter(Boolean)
-    })
-    same(been.filter(x => !(seen as readonly string[]).includes(x)), [], 'other places on the way')
-    await arrive(page, id, app)
-    await page.setViewportSize({ width: 390, height: 844 })
-    await arrive(page, id, app)
-  })
-}
-check('turned while the phone is close, it goes back to where it is by then', PHONE, async page => {
-  await open(page)
-  await visit(page, 'guitar')
-  await arrive(page, 'guitar', 'First Frets')
-  await page.locator('.glass.is-on .cover').tap()
-  await page.waitForTimeout(900)
-  await page.setViewportSize({ width: 430, height: 932 })
-  await page.waitForTimeout(500)
-  // Aimed at where it was before, it would jump as soon as it is let go of there.
-  const jump = page.evaluate(() => new Promise<number>(done => {
-    const el = document.querySelector('.glass.is-close')!, box = () => { const { left, top, width } = el.getBoundingClientRect(); return [left, top, width] }
-    let was = box(), after = 0, most = 0
-    const look = () => {
-      const is = box()
-      if (!el.classList.contains('is-close')) {
-        most = Math.max(most, ...is.map((v, i) => Math.abs(v - was[i]!)))
-        if (++after > 4) return done(most)
-      }
-      was = is
-      requestAnimationFrame(look)
-    }
-    look()
-  }))
-  await page.locator('.close').tap()
-  const by = await jump
-  same(by < 2, true, `it jumps by ${by.toFixed(1)} px`)
-})
-
-// ---- coming back ----
-for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as const) {
-  check(`a reload and Back find the visitor where they were, on ${size}`, options, async page => {
-    await open(page)
-    await visit(page, 'spanish')
-    await arrive(page, 'spanish', 'En Casa')
-    await page.reload()
-    await arrive(page, 'spanish', 'En Casa')
-    await page.evaluate(() => { document.querySelectorAll('dt')[3]!.scrollIntoView({ behavior: 'instant', block: 'center' }) })
-    await page.waitForTimeout(200)
-    await page.reload()
-    await wait(page, 'the film ready', () => /is-moving/.test(document.documentElement.className))
-    await page.waitForTimeout(300)
-    const is = await down(page, 'dt', 3)
-    same(is > 0.4 && is < 0.6, true, `after a reload the question is ${is.toFixed(2)} down the window`)
-    await visit(page, 'early')
-    await arrive(page, 'early', '')
-    await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }))
-    await page.waitForTimeout(200)
-    await page.getByRole('link', { name: 'Privacy' }).click()
-    await page.waitForURL('**/privacy')
-    await page.goBack()
-    await arrive(page, 'early', '')
-  })
-}
-check('Back after a link on the page goes back on the page', LAPTOP, async page => {
-  await open(page)
-  await page.getByRole('link', { name: 'Questions' }).click()
-  await page.waitForTimeout(400)
-  same(await down(page, '#questions') < 0.3, true, 'the questions are there')
-  await page.goBack()
-  await page.waitForTimeout(400)
-  same(await page.evaluate(() => scrollY), 0, 'back at the top')
-  await page.goForward()
-  await page.waitForTimeout(400)
-  same(await down(page, '#questions') < 0.3, true, 'and the questions again')
-})
-check('“Questions” works a second time', LAPTOP, async page => {
-  await open(page)
-  for (let i = 0; i < 2; i++) {
-    await page.getByRole('link', { name: 'Questions' }).click()
-    await page.waitForTimeout(400)
-    same(await down(page, '#questions') < 0.3, true, `the questions are there after ${i + 1}`)
-    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
-    await page.waitForTimeout(300)
-  }
-})
-check('Back on the way to a stop goes back, and stays there', LAPTOP, async page => {
-  await open(page)
-  await page.getByRole('link', { name: 'Questions' }).click()
-  await page.waitForTimeout(300)
-  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
-  await page.waitForTimeout(300)
-  await page.getByRole('button', { name: 'Run a 5K' }).click()
-  await page.waitForTimeout(700)
-  same(await page.evaluate(() => scrollY > 500), true, 'on the way')
-  await page.goBack()
-  await page.waitForTimeout(2500)
-  same(await page.evaluate(() => scrollY), 0, 'back at the top')
-})
-check('Back with the phone close lets go of it', PHONE, async page => {
-  await open(page)
-  await page.evaluate(() => { const a = Object.assign(document.createElement('a'), { href: '#guitar' }); document.body.append(a); a.click(); a.remove() })
-  await arrive(page, 'guitar', 'First Frets')
-  await page.locator('.glass.is-on .cover').tap()
-  await page.waitForTimeout(700)
-  await page.goBack()
-  await arrive(page, 'top', '')
-  same(await page.evaluate(() => [document.querySelector('.stage')!.classList.contains('is-close'), document.documentElement.classList.contains('is-held'), !!document.querySelector('.glass.is-close')]), [false, false, false], 'nothing is held')
-})
-check('an address with a stop in it holds when the rest of the page comes in late', PHONE, async page => {
-  // The first picture holds up the page's load event, after which the browser goes to the address once more.
-  await page.route('**/film/**/sea*.{avif,jpg}', async r => { await Bun.sleep(1500); await r.continue() })
-  await open(page, '#spanish')
-  await arrive(page, 'spanish', 'En Casa')
-  await page.waitForTimeout(600)
-  same(await at(page), { place: 'spanish', app: 'En Casa' }, 'still there')
-})
-
-// ---- a line that is slow, or down ----
-check('asked before the film’s list is here, it goes there once it is', LAPTOP, async page => {
-  await page.route('**/film/land-*.json', async r => { await Bun.sleep(1500); await r.continue() })
-  await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await page.locator('#need').fill('I want to run a 5K')
-  await page.keyboard.press('Enter')
-  await arrive(page, 'run', '')
-  same(page.url(), url, 'the page wasn’t loaded again')
-})
-check('a list that fails is asked for again', LAPTOP, async page => {
-  let n = 0
-  await page.route('**/film/land-*.json', r => (n++ ? r.continue() : r.abort()))
-  await open(page)
-  await page.getByRole('button', { name: 'Learn guitar' }).click()
-  await arrive(page, 'guitar', '')
-})
-check('a place whose film isn’t here has its picture, its words and its phone', LAPTOP, async page => {
-  let isDown = true
-  await page.route(/\/film\/land\/(strings|stadium|plates|floor)-.*\.(av1|h264|bin)/, r => (isDown ? r.abort() : r.continue()))
-  await open(page)
-  await page.getByRole('button', { name: 'Run a 5K' }).click()
-  await arrive(page, 'run', 'Bib 5K')
-  const isLit = () => { const c = document.querySelector<HTMLCanvasElement>('.picture')!, small = document.createElement('canvas'); small.width = small.height = 8; const x = small.getContext('2d')!; x.drawImage(c, 0, 0, 8, 8); return x.getImageData(0, 0, 8, 8).data.reduce((a, b, i) => (i % 4 < 3 ? a + b : a), 0) / 192 }
-  const light = await page.evaluate(isLit)
-  same(light > 20, true, `the picture is there (${light.toFixed(0)})`)
-  isDown = false
-  const [again] = await Promise.all([page.waitForResponse(r => /land\/stadium/.test(r.url()) && r.ok(), { timeout: 8000 })])
-  same(again.ok(), true, 'the film is asked for again')
-  same(await at(page), { place: 'run', app: 'Bib 5K' }, 'still there')
-})
-check('at a stop whose film is late the words don’t wait for it', LAPTOP, async page => {
-  await page.route(/\/film\/land\/guitar-/, async r => { if (r.request().url().endsWith('.bin')) await Bun.sleep(6000); await r.continue().catch(() => {}) })
-  await open(page)
-  // The way there is here.
-  await midway(page, 'guitar', 120)
-  await wait(page, 'the film', () => !document.querySelector('.hero')!.classList.contains('is-here'))
-  await page.waitForTimeout(1500)
-  await visit(page, 'guitar')
-  const began = Date.now()
-  await arrive(page, 'guitar', 'First Frets')
-  same(Date.now() - began < 1000, true, `it took ${Date.now() - began} ms`)
-})
-check('a first picture that comes late is shown when it comes, and the words don’t wait', LAPTOP, async page => {
-  await page.route(/\/film\/land\/sea-/, async r => { if (r.request().url().endsWith('.bin')) return r.abort(); await Bun.sleep(4500); await r.continue().catch(() => {}) })
-  await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await wait(page, 'the film ready', () => document.documentElement.classList.contains('is-moving'))
-  await wait(page, 'the first words', () => document.querySelector('.hero')!.classList.contains('is-here'), 500)
-  await wait(page, 'the picture', () => { const c = document.querySelector<HTMLCanvasElement>('.picture')!, small = document.createElement('canvas'); small.width = small.height = 8; const x = small.getContext('2d')!; x.drawImage(c, 0, 0, 8, 8); return x.getImageData(0, 0, 8, 8).data.some((v, i) => i % 4 < 3 && v > 60) }, 4000)
-})
-check('without the first picture the words are there all the same', LAPTOP, async page => {
-  await page.route(/\/film\/land\/sea-/, r => r.abort())
-  await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await wait(page, 'the film ready', () => document.documentElement.classList.contains('is-moving'))
-  await page.waitForTimeout(500)
-  same(await page.evaluate(() => { const el = document.querySelector('.hero')!; return [el.classList.contains('is-here'), getComputedStyle(el).opacity] }), [true, '1'], 'the first words')
-})
-for (const [when, ms] of [['at once', 100], ['while it waits for the film', 1000]] as const) {
-  check(`pressed before the film’s list is here and let go of ${when}, it leaves the visitor alone`, LAPTOP, async page => {
-    await page.route('**/film/land-*.json', async r => { await Bun.sleep(2000); await r.continue() })
-    await page.goto(url, { waitUntil: 'domcontentloaded' })
-    await page.getByRole('button', { name: 'Run a 5K' }).click()
-    await page.waitForTimeout(ms)
-    await page.mouse.move(600, 400)
-    await page.mouse.wheel(0, 40)
-    await wait(page, 'the film ready', () => document.documentElement.classList.contains('is-moving'))
-    await page.waitForTimeout(1500)
-    const y = await page.evaluate(() => scrollY)
-    same(y < 200, true, `the page is ${y} px down`)
-  })
-}
-check('a live screen that didn’t come is asked for again, and the picture stands for it meanwhile', LAPTOP, async page => {
-  let n = 0
-  await page.route('**/live/run/run', r => (n++ ? r.continue() : r.abort()))
-  await open(page)
-  await visit(page, 'run')
-  await arrive(page, 'run', '')
-  await page.waitForTimeout(500)
-  same((await at(page)).app, '', 'no empty phone')
-  await arrive(page, 'run', 'Bib 5K')
-})
-check('a decoder that can’t after all: pictures, with every word and every phone', LAPTOP, async page => {
-  await page.addInitScript(() => {
-    const Real = window.VideoDecoder
-    window.VideoDecoder = class { state = 'unconfigured'; constructor(readonly to: VideoDecoderInit) {} configure() { this.state = 'configured' } decode() { setTimeout(() => { this.state = 'closed'; this.to.error(new DOMException('No decoder', 'EncodingError')) }) } async flush() {} reset() {} close() { this.state = 'closed' } static isConfigSupported = Real.isConfigSupported.bind(Real) } as unknown as typeof VideoDecoder
-  })
-  await open(page)
-  await wait(page, 'still pictures', () => document.documentElement.classList.contains('is-still'))
-  for (const [id, app] of [['guitar', 'First Frets'], ['spanish', 'En Casa'], ['early', '']] as const) {
-    await visit(page, id)
-    await arrive(page, id, app)
-  }
-})
-check('a sign-up sent before the film is here is answered on the spot', LAPTOP, async page => {
-  await page.route('**/film/land-*.json', async r => { await Bun.sleep(4000); await r.continue() })
-  await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await page.locator('#email').fill('nobody')
-  await page.keyboard.press('Enter')
-  same(await page.locator('[data-said]').textContent(), 'That email address doesn’t look right.', 'the answer')
-  same(page.url(), url, 'the page wasn’t loaded again')
-})
-for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as const) {
-  check(`sent without script, the answer is on the screen on ${size}`, options, async page => {
-    for (const [path, id] of [['?wl=bad#wl-bad', 'wl-bad'], ['?joined=1#joined', 'joined']] as const) {
-      await open(page, path)
-      await arrive(page, 'early', '')
-      await page.waitForFunction(id => { const el = document.getElementById(id)!, b = el.getBoundingClientRect(); return b.height > 0 && b.top > 0 && b.bottom < innerHeight && el.checkVisibility({ opacityProperty: true }) }, id, { timeout: 4000 }).catch(() => { throw new Error(`never saw #${id}`) })
-    }
-  })
-}
-
-// ---- hands off, hands on ----
-check('the way to the waitlist called off, the keyboard is left alone', LAPTOP, async page => {
-  await open(page)
-  await page.waitForTimeout(500)
-  await page.getByRole('link', { name: 'Join the waitlist' }).click()
-  await page.waitForTimeout(500)
-  await page.mouse.move(600, 400)
-  await page.mouse.wheel(0, -300)
-  await page.waitForTimeout(1500)
-  same(await page.evaluate(() => document.activeElement?.id === 'email'), false, 'the field focused')
-})
-check('Enter held a little long still goes there', LAPTOP, async page => {
-  await open(page)
-  await page.locator('#need').fill('I want to learn guitar')
-  await page.keyboard.down('Enter')
-  await page.waitForTimeout(400)
-  for (let i = 0; i < 4; i++) {
-    await page.keyboard.down('Enter')
-    await page.waitForTimeout(80)
-  }
-  await page.keyboard.up('Enter')
-  await arrive(page, 'guitar', 'First Frets')
-})
-check('the keyboard back from what covers the film: the phone comes into sight', LAPTOP, async page => {
-  await open(page)
-  await visit(page, 'twinkle')
-  await arrive(page, 'twinkle', 'First Frets')
-  await page.evaluate(() => { scrollTo({ top: document.querySelector<HTMLElement>('.over')!.offsetTop, behavior: 'instant' }) })
-  await page.waitForTimeout(700)
-  await page.evaluate(() => document.querySelector<HTMLElement>('.giant [role=tab]')!.focus({ preventScroll: true }))
-  await page.keyboard.press('Shift+Tab')
-  await page.waitForTimeout(700)
-  same(await page.evaluate(() => {
-    const el = document.activeElement!, { x, y, width, height } = el.getBoundingClientRect(), there = document.elementFromPoint(x + width / 2, y + height / 2)
-    return [!!el.closest('.glass, .words'), el.contains(there)]
-  }), [true, true], 'on the phone or beside it, and in sight')
-})
-check('after Enter the keyboard goes on into the phone', LAPTOP, async page => {
-  await open(page)
-  await page.getByRole('button', { name: 'Run a 5K' }).focus()
-  await page.keyboard.press('Enter')
-  await arrive(page, 'run', 'Bib 5K')
-  await wait(page, 'the phone in focus', () => !!document.activeElement?.matches('.glass.is-on .ph'))
-  const y = await page.evaluate(() => scrollY), been: string[] = []
-  for (let i = 0; i < 12; i++) {
-    await page.keyboard.press('Alt+Tab')
-    been.push(await page.evaluate(() => (document.activeElement?.closest('.glass') ? document.activeElement.tagName : 'elsewhere')))
-    if (been.at(-1) === 'elsewhere') break
-    same(await page.evaluate(() => scrollY), y, 'the page stays')
-  }
-  same(been.filter(x => x !== 'elsewhere').length >= 3, true, `it goes through the phone (${been.join(', ')})`)
-})
-for (const [what, act] of [
-  ['undone', (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.glass.is-on .ph-toast button')].at(-1)!.click())],
-  ['left', (page: Page) => visit(page, 'basil')],
-] as const) {
-  check(`the song ${what} at once doesn’t carry the visitor off`, LAPTOP, async page => {
-    await open(page)
-    await visit(page, 'change')
-    await arrive(page, 'change', 'First Frets')
-    await page.evaluate(() => document.querySelector<HTMLElement>('.glass.is-on .ph-face')!.click())
-    const idea = page.locator('.glass.is-on .ph-ideas button', { hasText: /twinkle/i })
-    await idea.waitFor({ timeout: 5000 })
-    await idea.evaluate((b: HTMLElement) => b.click())
-    await wait(page, 'the song’s tab', () => !!document.querySelector('.glass.is-on .ph-toast.ph-shown'))
-    await act(page)
-    await page.waitForTimeout(2600)
-    same((await at(page)).place, what === 'left' ? 'basil' : 'change', 'the place')
-  })
-}
-check('a screen nobody sees knows it', LAPTOP, async page => {
-  await open(page)
-  await visit(page, 'guitar')
-  await arrive(page, 'guitar', 'First Frets')
-  const frame = page.frames().find(f => f.url().includes('/live/guitar/chords'))!
-  await frame.waitForFunction(() => !document.hidden, null, { timeout: 5000 })
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  await frame.waitForFunction(() => document.hidden, null, { timeout: 3000 }).catch(() => { throw new Error('the screen still thinks it is seen') })
 })
 
 const server = Bun.spawn(['bun', join(site, 'scripts/serve.ts'), String(port)], { stdout: 'ignore', stderr: 'inherit' })

@@ -1,13 +1,10 @@
 // The last thing on the page. She is there when someone joins: she listens while the address is written, and is glad of it.
-import type { Stage } from '../stage/stage.ts'
+import type { Persona } from '../persona/persona.ts'
 import { fill, lookAt, warm } from './ask.ts'
 import type { WaitlistState } from './waitlist.ts'
 
-/** A phone's keyboard takes this long to go down. */
-const KEYBOARD = 340
-
-export function join(form: HTMLFormElement, { sun }: Stage) {
-  const field = form.querySelector<HTMLInputElement>('[name=email]')!, { her } = sun
+export function join(form: HTMLFormElement, her: Persona, cheer: () => void) {
+  const field = form.querySelector<HTMLInputElement>('[name=email]')!
   field.addEventListener('focus', () => { her.mood = 'listening'; lookAt(her, field) })
   field.addEventListener('blur', () => { if (form.dataset['state'] !== 'done') her.mood = 'neutral' })
   field.addEventListener('input', () => {
@@ -20,9 +17,9 @@ export function join(form: HTMLFormElement, { sun }: Stage) {
     if (detail !== 'done') return
     fill(form)
     her.rest()
-    // On a phone she is behind the keyboard, and so may be what is said.
-    const isTouch = matchMedia('(pointer: coarse)').matches
-    if (isTouch) field.blur()
-    setTimeout(() => sun.cheer(), isTouch ? KEYBOARD : 0)
+    her.mood = 'happy'
+    if (matchMedia('(pointer: coarse)').matches) field.blur()
+    cheer()
   })
+  warm(form, 0)
 }

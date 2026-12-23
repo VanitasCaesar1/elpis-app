@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="site/public/og.jpg" width="720" alt="The top of Elpis's site: the headline 'I turn into the app you need.' beside Persona, a glowing face coming up out of the sea at dusk" />
+  <img src="site/public/og.jpg" width="720" alt="The top of Elpis's site: the headline 'I turn into the app you need.' beside Persona, a glowing face, and a yellow iPhone that asks 'What do you keep meaning to do?'" />
 </p>
 
 <h1 align="center">Elpis</h1>
@@ -56,7 +56,6 @@ Elpis stops asking Claude after $50 in all and says so once at $20. The count st
 | `Modules/Kit` | Fields, icons, haptics, the Keychain and other native parts. |
 | `Modules/Page` | The web view a made screen runs in, and the rules that shut it in. |
 | `site/` | The website, with its own [notes](site/README.md). |
-| `film/` | The film the website plays, with its own [notes](film/README.md). |
 | `ios/`, `android/` | The native projects. Android is still NitroUI's template. |
 
 ## Check it

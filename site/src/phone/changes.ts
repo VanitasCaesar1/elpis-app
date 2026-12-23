@@ -66,6 +66,9 @@ export function undone(state: State): State | null {
   return look ? { ...look, past: state.past.slice(0, -1) } : null
 }
 
+/** Without one tab, as another change that can be undone. */
+export const lacking = (state: State, tab: string): State => applied(state, { dark: state.dark, order: state.order.filter(x => x !== tab) })
+
 const LIGHT = /\b(light|lighter|bright|brighter)\b/, DARK = /\b(dark|darker|night)\b/
 /** “Too dark” and “turn dark mode off” ask for light, and “not dark enough” doesn't. */
 const against = (what: RegExp) => new RegExp(`\\b(less|too|no|not|off|don.?t make it)( the| so)? ${what.source}(?! enough)|${what.source}( mode)? off\\b`)

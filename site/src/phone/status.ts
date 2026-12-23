@@ -1,4 +1,4 @@
-/** The camera's island, the clock, signal, wifi and battery, placed as the film draws them. */
+/** The camera's island, the clock, signal, wifi and battery, as an iPhone draws them. */
 export const STATUS = `<svg class="ph-status" viewBox="0 0 390 54" aria-hidden="true">
 <rect x="133" y="11.7" width="124" height="35.6" rx="17.8" fill="#000"/><circle cx="238" cy="29.5" r="6.5" fill="#0B1220"/>
 <text x="68" y="35.5" text-anchor="middle">9:41</text>

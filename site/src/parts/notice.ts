@@ -5,7 +5,7 @@ import { TabBar } from '../phone/tabbar.ts'
 import { Persona } from '../persona/persona.ts'
 
 /** Opened this often, and more than any other, a tab is worth moving. */
-const OFTEN = 4
+const OFTEN = 3
 /** The bar and her seat beside it, as the app has them on a phone. */
 const WIDE = 362
 const app = APPS.guitar
@@ -21,7 +21,7 @@ export function notice(host: HTMLElement) {
   const her = new Persona(host.querySelector<HTMLElement>('.giant-her')!, { aura: false })
   const start = [...app.order], seen = new Map(start.map(id => [id, 0]))
   const nameOf = (id: string) => app.tabs.find(t => t.id === id)!.name
-  let order = [...start], act = () => {}, timer = 0
+  let order = [...start], act = () => {}, timer = 0, since = 0
 
   const bar = new TabBar(host.querySelector<HTMLElement>('.giant-bar')!, {
     tabs: start.map(id => app.tabs.find(t => t.id === id)!),
@@ -33,6 +33,7 @@ export function notice(host: HTMLElement) {
     line.textContent = words
     button.textContent = action
     act = then
+    since = performance.now()
     nudge.classList.add('is-on')
   }
   function hush() {
@@ -69,7 +70,8 @@ export function notice(host: HTMLElement) {
     leave(8000)
   }
 
-  button.addEventListener('click', () => act())
+  // The second half of a double click isn't for what has come in its place.
+  button.addEventListener('click', () => { if (performance.now() - since > 450) act() })
   let rest = 0
   host.closest('section')!.addEventListener('pointermove', e => {
     her.lookAt(e.clientX, e.clientY)
