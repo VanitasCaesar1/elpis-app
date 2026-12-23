@@ -1,0 +1,47 @@
+@font-face { font-family: Archivo; src: url('/fonts/archivo.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap }
+@font-face { font-family: Plex; src: url('/fonts/plex.woff2') format('woff2'); font-weight: 500; font-display: swap }
+
+/* Arial set to Archivo's measured width and height, so nothing moves when the real font lands.
+   Measured in WebKit: Archivo 500 is 99.6% as wide as Arial, 600 is 94.7% as wide as Arial Bold. */
+@font-face { font-family: 'Archivo Fallback'; src: local('Arial'), local('ArialMT'); font-weight: 100 550; size-adjust: 99.59%; ascent-override: 88.16%; descent-override: 21.09%; line-gap-override: 0% }
+@font-face { font-family: 'Archivo Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 551 900; size-adjust: 94.66%; ascent-override: 92.75%; descent-override: 22.18%; line-gap-override: 0% }
+
+:root {
+  --stage: #0C0B12;
+  --say: #F6F4FA;
+  --hush: #A9A5B8;
+  --ink: #17131F;
+  --paper: #FFFFFF;
+  --glide: #ECEAF1;
+  --sun: #FFD23F;
+  --sun-ink: #2A1D00;
+
+  --sans: Archivo, 'Archivo Fallback', sans-serif;
+  --mono: Plex, ui-monospace, Menlo, monospace;
+  --type-huge: clamp(2.75rem, 1.2rem + 6.6vw, 6.75rem);
+  --type-title: clamp(1.75rem, 1.3rem + 1.9vw, 2.75rem);
+  --type-lead: clamp(1.1875rem, 1.05rem + .55vw, 1.5rem);
+  --type-body: 1.0625rem;
+}
+
+/* :where() keeps the reset weightless: any class, the phone's included, wins over it. */
+*, *::before, *::after { box-sizing: border-box }
+:where(body, h1, h2, h3, h4, p, ul, ol, dl, dd, figure) { margin: 0 }
+:where(ul, ol) { padding: 0; list-style: none }
+:where(img, svg, video, canvas, iframe) { display: block; max-width: 100% }
+[hidden] { display: none !important }
+:where(button, input, textarea, select) { font: inherit; letter-spacing: inherit; color: inherit }
+:where(button) { cursor: pointer }
+:where(a) { color: inherit; text-underline-offset: .18em }
+
+:where(html) { background: var(--page, var(--paper)); -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+:where(body) { font: 500 var(--type-body)/1.45 var(--sans); letter-spacing: -.012em; color: var(--ink) }
+:where(h1, h2, h3) { font-weight: 600; font-stretch: 100%; line-height: 1.02; letter-spacing: -.036em; text-wrap: balance }
+:where(p, li) { text-wrap: pretty }
+:where(time, output, [data-nums]) { font-variant-numeric: tabular-nums }
+
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px }
+::selection { background: var(--sun); color: var(--sun-ink) }
+
+.skip { position: fixed; left: 12px; top: 12px; z-index: 100; min-height: 44px; display: flex; align-items: center; padding: 0 18px; border-radius: 10px; background: var(--ink); color: var(--paper); text-decoration: none }
+.skip:not(:focus) { translate: 0 -200%; opacity: 0 }

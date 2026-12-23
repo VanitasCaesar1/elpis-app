@@ -1,0 +1,16 @@
+{
+  "name": "elpis-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "screens": "bun scripts/screens.ts",
+    "dev": "bun run screens && astro dev",
+    "build": "bun run screens && astro build",
+    "preview": "bun scripts/serve.ts",
+    "check": "bun run screens && astro check",
+    "test": "bun run screens && node --test functions/api/*.test.mjs && bun test tests",
+    "test:page": "bun run build && bun tests/page.check.ts"
+  },
+  "dependencies": { "astro": "7.5.3" },
+  "devDependencies": { "@astrojs/check": "0.9.12", "@types/bun": "1.5.0", "playwright": "1.65.0", "typescript": "6.0.3" }
+}

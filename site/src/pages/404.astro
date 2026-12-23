@@ -1,0 +1,60 @@
+---
+import Page from '../layouts/Page.astro'
+---
+<Page title="Page not found · Elpis" description="There is no page at this address." theme="#FFD23F" noindex>
+  <main id="main" tabindex="-1">
+    <div class="words">
+      <h1>This page hasn’t been built yet.</h1>
+      <p>There is nothing at this address.</p>
+      <a href="/">Go to the start</a>
+    </div>
+    <div class="her" aria-hidden="true"></div>
+  </main>
+</Page>
+
+<style>
+  :global(body) { color: var(--sun-ink) }
+  ::selection { background: var(--sun-ink); color: var(--sun) }
+
+  main { min-height: 100svh; display: grid; grid-template-rows: auto 1fr; overflow: hidden; outline: none }
+  .words { align-self: center; padding: max(64px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 8px max(24px, env(safe-area-inset-left)) }
+  h1 { font-size: var(--type-huge); max-width: 9.5em }
+  p { margin: 20px 0 32px; font-size: var(--type-lead) }
+  a { display: inline-flex; align-items: center; min-height: 56px; padding: 0 28px; border-radius: 16px; background: var(--sun-ink); color: var(--sun); font-weight: 600; text-decoration: none; transition: scale .14s ease-out }
+  a:active { scale: .96; transition-duration: .06s }
+  /* Her shoulders run off the bottom edge, so she stands in the page rather than floating on it. */
+  .her { position: relative; align-self: end; justify-self: center; width: min(100%, 64svh); aspect-ratio: 1200 / 1260; margin-bottom: -9% }
+
+  @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+    main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto }
+    .words { padding-left: max(6vw, 48px) }
+    .her { width: min(100%, 88svh) }
+  }
+  @media (prefers-reduced-motion: reduce) { a { transition: none } }
+</style>
+
+<script>
+  import { Persona } from '../persona/persona.ts'
+
+  // Where she glances, in turn, while nobody is pointing at anything.
+  const GLANCES: [number, number][] = [[-.8, -.1], [.7, -.4], [.1, .6], [-.4, -.6], [.85, .2]]
+  const her = new Persona(document.querySelector<HTMLElement>('.her')!, { mood: 'curious' })
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  let timer = 0
+  let at = 0
+
+  function look() {
+    if (!calm.matches) her.lookBy(...GLANCES[at++ % GLANCES.length]!)
+    timer = window.setTimeout(look, 1700)
+  }
+
+  function follow(event: PointerEvent) {
+    her.lookAt(event.clientX, event.clientY)
+    clearTimeout(timer)
+    timer = window.setTimeout(look, 2600)
+  }
+
+  addEventListener('pointermove', follow)
+  addEventListener('pointerdown', follow)
+  timer = window.setTimeout(look, 900)
+</script>

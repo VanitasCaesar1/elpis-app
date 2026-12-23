@@ -1,0 +1,343 @@
+/* The home page. Without script it is a picture and a few words per place; with it, one film behind the page and the words where the film has them. */
+
+/* A phone on its side has its camera in one edge. */
+:root { --edge: max(clamp(20px, 5.4vw, 92px), env(safe-area-inset-left), env(safe-area-inset-right)); --bar: 72px; --ease: cubic-bezier(.22, 1, .36, 1); --give: cubic-bezier(.34, 1.56, .64, 1) }
+body { color: var(--say); overflow-x: clip }
+main { outline: none }
+/* The page's own colour is the sky's, for the edges a browser shows of it. Under the words it is dark. */
+:root:not(.is-moving, .is-still) main { background: var(--stage) }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.trap { position: absolute; left: -9999px }
+
+/* ---- header ---- */
+header { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; justify-content: space-between; padding: max(10px, env(safe-area-inset-top)) var(--edge) 0; pointer-events: none; transition: color .35s, translate .42s var(--ease), opacity .3s }
+header a { display: inline-flex; align-items: center; min-height: 48px; text-decoration: none; pointer-events: auto }
+.mark { font-size: 1.75rem; font-weight: 650; letter-spacing: -.055em; transition: font-stretch .5s var(--give) }
+nav { display: flex; gap: clamp(18px, 2.4vw, 36px); font-weight: 600 }
+/* Her light comes up under a link, as it does along the bar. */
+nav a { position: relative }
+nav a::after { content: ''; position: absolute; left: 0; right: 0; bottom: 9px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #FF9A4A, #FFB27A 45%, #FFC9D6); scale: 0 1; transform-origin: 0 50%; transition: scale .34s var(--ease) }
+nav a:focus-visible::after { scale: 1 1 }
+nav a:active { translate: 0 1px }
+:root[data-tone=light] header { color: var(--ink) }
+/* Coming back over a place that has bright things of its own up there, it brings its own dark with it. */
+header::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 136px; background: linear-gradient(rgb(10 8 24 / .66), rgb(10 8 24 / .4) 45%, rgb(10 8 24 / 0)); opacity: 0; transition: opacity .35s; pointer-events: none }
+:root.is-down[data-tone=dark] header::before { opacity: 1 }
+/* Out of sight altogether: a phone shows what is above the page under its clock. */
+:root.is-away header:not(:focus-within) { translate: 0 -110%; opacity: 0 }
+
+/* ---- the bar ---- */
+.bar { position: relative; isolation: isolate; display: flex; align-items: center; width: 100%; max-width: 560px; height: var(--bar); padding: 0 9px 0 30px; border: 0; border-radius: calc(var(--bar) / 2); background: #fff; color: var(--ink); box-shadow: 0 22px 44px -18px rgb(10 8 20 / .6), 0 2px 5px rgb(10 8 20 / .18) }
+.bar-warm { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit }
+.bar-warm::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #FF9A4A, #FFB27A 45%, #FFC9D6 78%, #FFC9D600); transform-origin: 0 50%; transform: scaleX(var(--warm, .2)); transition: transform .62s var(--ease) }
+.bar input { flex: 1; min-width: 0; height: 100%; margin-right: 12px; padding: 0; border: 0; background: none; font-size: 1.25rem; font-weight: 550; letter-spacing: -.02em; outline: none }
+.bar input::placeholder { color: #5A5565; opacity: 1 }
+.bar:focus-within { outline: 3px solid #fff; outline-offset: 4px }
+.bar [type=submit] { flex: none; min-width: calc(var(--bar) - 18px); height: calc(var(--bar) - 18px); padding: 0; display: grid; place-items: center; border: 0; border-radius: calc(var(--bar) / 2); background: var(--ink); color: #fff; font-weight: 650; transition: background-color .25s, scale .42s var(--give) }
+.bar [type=submit] svg { width: 25px; height: 25px; transition: translate .4s var(--give) }
+.bar [type=submit]:active { scale: .9; transition-duration: .08s }
+.bar [type=submit]:focus-visible { outline: 3px solid #6E8BFF; outline-offset: 2px }
+
+.ask .ghost { position: absolute; left: 30px; right: 90px; font-size: 1.25rem; letter-spacing: -.02em; color: #5A5565; white-space: nowrap; overflow: hidden; pointer-events: none }
+.ask .ghost::after { content: ''; display: inline-block; width: 2.5px; height: 1.15em; margin-left: 2px; vertical-align: -.2em; border-radius: 2px; background: #F0592E }
+.ask .ghost:empty::after, .ask:has(input:focus) .ghost::after { opacity: 0 }
+.ask.is-typed .ghost, .ask.is-sent .ghost { visibility: hidden }
+/* Off it goes, out of the disc. */
+.ask [type=submit] { overflow: hidden }
+.ask.is-sent [type=submit] { background: #F0592E }
+.ask.is-sent [type=submit] svg { translate: 0 -46px; transition: translate .34s cubic-bezier(.5, 0, .9, .6) }
+
+/* A button made of the same stuff: her light runs through it. */
+.say { --warm: .16; width: auto; max-width: 100%; padding: 0 32px; font-size: 1.1875rem; font-weight: 650; letter-spacing: -.02em; transition: scale .42s var(--give) }
+.say:active { scale: .95; transition-duration: .08s }
+.say:focus-visible { --warm: 1.04; outline: 3px solid #fff; outline-offset: 4px }
+
+/* ---- a place, as it is without script ---- */
+.beat { position: relative }
+.poster { display: block; background: var(--land) 0 0 / 100% 100% }
+.poster img { width: 100%; height: auto; aspect-ratio: 2; object-fit: cover }
+@media (max-aspect-ratio: 17/20) {
+  .poster { background-image: var(--port) }
+  /* All of the phone, as far as that goes. */
+  .poster img { aspect-ratio: 4 / 5; object-position: 50% 64% }
+}
+.words { position: relative; padding: 40px var(--edge) 88px; max-width: 46rem }
+.words h2 { font-size: var(--type-title) }
+.words p { font-size: var(--type-lead); line-height: 1.34; margin-top: 16px }
+.words :is(.say, .tells) { display: none }
+.try { color: var(--hush) }
+.fine, .coarse, .tight { display: none }
+/* What is said about the song, while it is there and once it has been undone. */
+.beat:not([data-undone]) .gone, [data-undone] .there { display: none }
+.tells button { position: relative; margin: -10px 0; padding: 10px 0; border: 0; background: none; font-weight: 700; white-space: nowrap; transition: scale .42s var(--give) }
+.tells button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 7px; height: 3px; border-radius: 2px; background: currentColor; opacity: .5; transform-origin: 50% 100%; transition: opacity .2s, scale .3s var(--give) }
+.tells button:focus-visible::after { opacity: 1; scale: 1 1.5; background: linear-gradient(90deg, #FF9A4A, #FFB27A 45%, #FFC9D6) }
+.tells button:active { scale: .95; transition-duration: .08s }
+.back:not(:target) { display: none }
+
+#top .poster { position: absolute; inset: 0 }
+#top .poster img { width: 100%; height: 100%; object-position: 50% 50% }
+
+/* ---- the first words: the bar stands on the horizon, and what is ready lies on the water under it ---- */
+.hero { min-height: 100svh; max-width: none; padding: 84px var(--edge) calc(26.5svh - 46px); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start }
+.hero h1 { font-size: clamp(2.75rem, 5.9vw, 6.5rem); line-height: .96; letter-spacing: -.045em; max-width: 8.4em }
+.says { display: grid; align-items: end; margin: 26px 0 34px }
+.says p { grid-area: 1 / 1; max-width: 25em; margin: 0; font-size: var(--type-lead); line-height: 1.36; transition: opacity .3s .06s, translate .5s .06s var(--ease) }
+/* What she answers takes the place of what was there. */
+.says .answer:empty { opacity: 0; translate: 0 12px }
+.says:has(.answer:not(:empty)) .lead { opacity: 0; translate: 0 -12px; transition-delay: 0s; transition-duration: .2s }
+.ready { display: flex; flex-wrap: wrap; gap: 2px 26px; margin-top: 42px; padding-left: 30px }
+.ready button { position: relative; min-height: 44px; white-space: nowrap; padding: 0; border: 0; background: none; font-weight: 600; letter-spacing: -.015em; transition: scale .42s var(--give) }
+.ready button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 5px; height: 5px; border-radius: 2px; background: currentColor; opacity: .42; scale: 1 .4; transform-origin: 50% 100%; transition: opacity .2s, scale .3s var(--give) }
+.ready button:focus-visible::after { scale: 1; opacity: 1; background: linear-gradient(90deg, #FF9A4A, #FFB27A 45%, #FFC9D6) }
+.ready button:active { scale: .95; transition-duration: .08s }
+
+/* ---- with the film ---- */
+.stage { display: none }
+:root:is(.is-moving, .is-still) {
+  & .stage { display: block; position: fixed; inset: 0; z-index: 0; height: 100lvh; overflow: hidden }
+  & .beat { pointer-events: none }
+  & .poster { position: fixed; inset: 0; z-index: -1; visibility: hidden }
+  & #top .poster { position: fixed }
+  & .words { position: fixed; z-index: 1; left: 0; top: 0; margin: 0; pointer-events: none; will-change: transform }
+  & .words:not(.is-here) { opacity: 0 }
+  & .words.is-here :is(a, button, input, form) { pointer-events: auto }
+  & .words .say { display: flex }
+  & .words .tells { display: inline }
+  & .hero { width: 100%; height: 100svh; min-height: 0 }
+  & header { position: fixed }
+}
+.is-moving .poster { display: none }
+.is-moving .stage { background: var(--stage) }
+.is-still .poster { opacity: 0; transition: opacity .5s, visibility 0s .5s }
+.is-still .is-shown .poster { opacity: 1; visibility: visible; transition: opacity .5s }
+.is-still .poster img { position: absolute; left: 0; top: 0; max-width: none }
+.picture { position: absolute; left: 0; top: 0; max-width: none }
+/* A phone shows the page under its own bars too, `--around` at the most: the picture goes on there. Safari only lets it as long as nothing fixed reaches the top of the window, be it an empty box: behind the clock there would be one flat colour. What is taller than the window it leaves alone. */
+:root.is-tall {
+  & .stage { top: calc(-1 * var(--around, 0px)); box-sizing: content-box; border: solid transparent; border-width: var(--around, 0px) 0; overflow: visible }
+  & header { position: absolute }
+  & .words { visibility: hidden }
+  & .words > *, & .words::before { visibility: visible }
+  /* The dark behind these words does reach up there. */
+  & .beside { border-bottom: 100lvh solid transparent }
+}
+.fill { position: absolute; left: 0; top: calc(-1 * var(--around, 0px)); width: 100%; height: calc(100% + 2 * var(--around, 0px)) }
+/* Where the picture ends in sight, it melts into the same picture out of focus. */
+[data-short] { --edges: linear-gradient(90deg, transparent, #000 var(--beside), #000 calc(100% - var(--beside)), transparent), linear-gradient(transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent); -webkit-mask: var(--edges); -webkit-mask-composite: source-in; mask: var(--edges); mask-composite: intersect }
+.sun { position: absolute; left: 0; top: 0; pointer-events: none }
+
+/* The live app on the glass. */
+.glass { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; visibility: hidden; opacity: 0; transition: opacity .18s, visibility 0s .18s }
+.glass.is-on { visibility: visible; opacity: 1; transition: opacity .18s }
+.cover { display: none; position: absolute; inset: 0; border: 0; border-radius: 54px; background: none; -webkit-tap-highlight-color: transparent }
+.cover:focus-visible { outline: 4px solid #fff; outline-offset: 6px }
+
+/* Brought close, on a phone. */
+.shade { position: absolute; inset: calc(-1 * var(--around, 0px)) 0; z-index: 4; background: rgb(12 11 18 / .72); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s }
+.glass.is-close { z-index: 5 }
+.close { position: absolute; z-index: 6; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); width: 52px; height: 52px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: var(--ink); box-shadow: 0 10px 26px -8px rgb(10 8 20 / .5); scale: 0; visibility: hidden; transition: scale .2s, visibility 0s .2s }
+.close svg { width: 24px; height: 24px }
+.is-close > .shade { opacity: 1; visibility: visible; transition: opacity .3s }
+.is-close > .close { scale: 1; visibility: visible; transition: scale .42s .16s var(--give) }
+.close:active { scale: .9 }
+/* The top of the phone, where nothing is to be tapped, is what a finger pulls it away by. */
+.pull { position: absolute; inset: 0 0 auto; height: 58px; touch-action: none }
+:root.is-held { overflow: hidden }
+:root.is-held .stage { z-index: 10 }
+
+/* ---- what is said at a place ---- */
+.typed { position: relative; display: block }
+.word { display: inline-block }
+.probe { position: absolute; left: 0; top: 0; visibility: hidden }
+.caret { position: absolute; left: .06em; top: .12em; width: .06em; height: .84em; border-radius: .03em; background: #F0592E; opacity: 0 }
+.caret.is-on { opacity: 1 }
+:root:is(.is-moving, .is-still) :is(.words:not(.hero) > :not(h2), .last > h2) { opacity: 0; translate: 0 14px; transition: opacity .16s, translate 0s .16s }
+:root:is(.is-moving, .is-still) :is(.words.is-said > :not(h2), .last.is-said > h2) { opacity: 1; translate: 0; transition: opacity .42s, translate .6s var(--ease) }
+:root:is(.is-moving, .is-still) .words.is-said > :nth-child(3) { transition-delay: .09s }
+
+:root:is(.is-moving, .is-still) .beside { width: 41vw; max-width: none; height: 100svh; padding: 60px 0 0 var(--edge); display: flex; flex-direction: column; justify-content: center; align-items: flex-start }
+.beside h2 { font-size: clamp(2.5rem, 5vw, 5.75rem); line-height: .98; letter-spacing: -.045em }
+.beside p { max-width: 21em; margin-top: 26px; font-size: clamp(1.125rem, 1.5vw, 1.5rem); line-height: 1.36 }
+.beside .say { margin-top: 34px }
+.beside .try { margin-top: 14px; color: inherit; font-weight: 650 }
+/* Quiet ground behind the words, in the colour of the scene, where the picture has things of its own there. */
+:root:is(.is-moving, .is-still) :is(#change, #twinkle) .beside::before { content: ''; position: absolute; z-index: -1; left: -20%; top: 8%; width: 135%; height: 84%; background: radial-gradient(closest-side, rgb(var(--ground) / .82), rgb(var(--ground) / .6) 46%, rgb(var(--ground) / 0)) }
+#change { --ground: 9 8 13 }
+#twinkle { --ground: 9 16 72 }
+
+/* Signs are laid out at a size of their own and hung in the picture by script. */
+:root:is(.is-moving, .is-still) .sign { max-width: none; padding: 0; transform-origin: 0 0; display: flex; flex-direction: column; justify-content: center }
+
+/* The scoreboard: letters are lit lamps, each as wide as the film's. */
+:root:is(.is-moving, .is-still) .board { --lamp: calc(1100px / 78.59); padding: 0 64px; color: #FFE9A8;
+  & h2 { font-size: 186px; font-weight: 760; font-stretch: 70%; line-height: .9; letter-spacing: -.02em; -webkit-mask: radial-gradient(circle, #000 46%, transparent 62%) 50% 50% / var(--lamp) var(--lamp); mask: radial-gradient(circle, #000 46%, transparent 62%) 50% 50% / var(--lamp) var(--lamp) }
+  & p { margin-top: 40px; font-size: 45px; font-weight: 600; line-height: 1.22 }
+}
+:root:is(.is-moving, .is-still) .dish { padding: 0 150px; color: #1B2A78; text-align: center;
+  & h2 { font-size: 118px; line-height: .94; letter-spacing: -.045em }
+  & p { margin-top: 34px; font-size: 38px; font-weight: 550; line-height: 1.26 }
+}
+:root:is(.is-moving, .is-still) .plank { padding: 0 72px; color: #1F3D1D; mix-blend-mode: multiply;
+  & h2 { font-size: 130px; line-height: .92; letter-spacing: -.045em }
+  & p { margin-top: 34px; font-size: 44px; font-weight: 600; line-height: 1.24 }
+}
+
+/* ---- over the film: what she notices, and the questions ---- */
+.over { position: relative; z-index: 2 }
+
+/* All of it is one sun: it comes up over the stars, round, with its light ahead of it, and goes down again behind what follows. */
+.over { --r: 80vw; --rise: 17.6vw; --glow: 14vw; isolation: isolate; padding: calc(var(--rise) + 4vw) var(--edge) calc(var(--rise) + 5vw); color: var(--sun-ink) }
+.over::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--rise) - 1px) 0; background: var(--sun) }
+.dawn, .dusk { position: absolute; z-index: -1; left: 0; right: 0; height: calc(var(--rise) + var(--glow)); --light: var(--sun) calc(var(--r) - 1px), rgb(255 214 92 / .5) var(--r), rgb(255 196 92 / .16) calc(var(--r) + 5vw), rgb(255 190 92 / 0) calc(var(--r) + var(--glow)); pointer-events: none }
+.dawn { top: calc(-1 * var(--glow)); background: radial-gradient(circle at 50% calc(var(--r) + var(--glow)), var(--light)) }
+.dusk { bottom: calc(-1 * var(--glow)); background: radial-gradient(circle at 50% calc(var(--rise) - var(--r)), var(--light)) }
+.over ::selection { background: var(--sun-ink); color: var(--sun) }
+.notice h2 { font-size: clamp(2.75rem, 5.9vw, 6.5rem); line-height: .96; letter-spacing: -.045em }
+.notice .lead { margin-top: 22px; font-size: var(--type-lead); line-height: 1.36 }
+.notice ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px clamp(28px, 4vw, 72px); font-size: var(--type-lead); font-weight: 600; line-height: 1.28 }
+
+.giant { --s: 1; position: relative; height: calc(112px * var(--s)); margin: clamp(76px, 7vw, 110px) 0 clamp(44px, 5vw, 80px) }
+.giant-in { position: absolute; left: 0; bottom: 0; width: 362px; height: 66px; transform: scale(var(--s)); transform-origin: 0 100% }
+.giant .tb { box-shadow: 0 7px 16px -8px rgb(120 72 0 / .55) }
+.giant-seat { position: absolute; left: 296px; top: 0; width: 66px; height: 66px; border-radius: 33px; background: #fff; box-shadow: 0 7px 16px -8px rgb(120 72 0 / .55) }
+/* She stands in her seat: its round edge holds her shoulders, and nothing is over her head. */
+.giant-face { position: absolute; left: 296px; bottom: 0; width: 66px; height: 102px; clip-path: inset(-40px 0 0 round 0 0 33px 33px); overflow-x: clip; pointer-events: none }
+/* Drawn as large as she is seen, or she would be a small picture blown up. */
+.giant-her { position: absolute; left: -37px; top: -23px; width: calc(140px * var(--s)); height: calc(147px * var(--s)); transform: scale(calc(1 / var(--s))); transform-origin: 0 0 }
+.giant .tb-tab { transition: background-color .2s }
+
+/* What she says comes out of her. */
+.nudge { position: absolute; right: calc(76px * var(--s)); bottom: calc(66px * var(--s) + 22px); display: flex; align-items: center; gap: 22px; padding: 14px 14px 14px 32px; border-radius: 38px 38px 10px 38px; background: var(--ink); color: var(--say); font-size: var(--type-lead); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; transform-origin: 100% 100%; scale: .3; opacity: 0; visibility: hidden; transition: scale .2s, opacity .16s, visibility 0s .2s }
+.nudge.is-on { scale: 1; opacity: 1; visibility: visible; transition: scale .46s var(--give), opacity .12s }
+.nudge button { flex: none; min-height: 52px; padding: 0 24px; border: 0; border-radius: 26px; background: var(--sun); color: var(--sun-ink); font-weight: 700; transition: scale .42s var(--give), background-color .2s }
+.nudge button:active { scale: .94; transition-duration: .08s }
+
+.questions { margin-top: clamp(120px, 15vw, 240px); scroll-margin-top: 88px }
+.questions h2 { font-size: clamp(2.75rem, 5.9vw, 6.5rem); line-height: .96; letter-spacing: -.045em }
+.questions dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(36px, 4vw, 60px) clamp(36px, 7vw, 128px); margin-top: clamp(40px, 5vw, 80px) }
+.questions dt { font-size: 1.375rem; font-weight: 650; letter-spacing: -.028em; line-height: 1.16 }
+.questions dd { margin-top: 8px; max-width: 34em; line-height: 1.5 }
+
+/* ---- the end ---- */
+:root:is(.is-moving, .is-still) .last { left: 0; right: 0; top: auto; bottom: 0; max-width: none; height: 29svh; padding: 0 var(--edge); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; color: var(--ink) }
+.last h2 { font-size: var(--type-title) }
+.last .bar { margin-top: 26px; text-align: left }
+.last .bar [type=submit] { padding: 0 26px }
+/* What is said now takes the place of what the page was opened with. */
+.last:has([data-said]:not(:empty), #email:not(:placeholder-shown)) .back { display: none }
+.last [data-said] { position: absolute; left: 0; right: 0; top: calc(100% + 14px); margin: 0; text-align: center; font-size: 1.0625rem; font-weight: 600 }
+footer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; justify-content: space-between; padding: 0 var(--edge) max(14px, env(safe-area-inset-bottom)); color: var(--say); pointer-events: auto }
+:root:is(.is-moving, .is-still) footer { color: var(--ink) }
+footer :is(a, span) { display: inline-flex; align-items: center; min-height: 44px }
+
+/* ---- a pointer that can hover; after a tap it would stick ---- */
+@media (hover: hover) {
+  .mark:hover { font-stretch: 125% }
+  nav a:hover::after { scale: 1 1 }
+  .bar [type=submit]:hover svg { translate: 0 -3px }
+  .say:hover { --warm: 1.04 }
+  .tells button:hover::after { opacity: 1; scale: 1 1.5; background: linear-gradient(90deg, #FF9A4A, #FFB27A 45%, #FFC9D6) }
+  .ready button:hover::after { scale: 1; opacity: 1; background: linear-gradient(90deg, #FF9A4A, #FFB27A 45%, #FFC9D6) }
+  .giant .tb-tab:hover svg { transform: scale(1.12) translateY(-1px) }
+  .nudge button:hover { background: #FFE07A }
+}
+
+/* ---- a finger ---- */
+@media (pointer: fine) { .fine { display: inline } }
+@media (pointer: coarse) {
+  .coarse { display: inline }
+}
+/* Upright, the phone in the picture is small and in the way of a finger that scrolls. */
+@media (pointer: coarse) and (max-aspect-ratio: 17/20) {
+  .cover { display: block }
+}
+
+/* ---- a short window: a phone on its side, or a page made larger. What is said is fixed, so all of it has to fit ---- */
+@media (max-height: 640px) and (min-aspect-ratio: 17/20) {
+  .hero h1 { font-size: min(5.9vw, 11svh) }
+  .last h2 { font-size: 1.25rem }
+  .last .bar { --bar: 52px; margin-top: 8px }
+  :root:is(.is-moving, .is-still) .last { height: 136px }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 17/20) {
+  :root { --bar: 52px }
+  .hero { padding: 58px var(--edge) 6px }
+  .says { margin: 8px 0 12px }
+  /* She stands right of the middle. */
+  .says p { max-width: min(25em, 48vw) }
+  .ready { margin-top: 6px }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 17/20) {
+  :root { --type-lead: 1.0625rem }
+  /* Under the phone in the picture there is room for the bar and one line: this one, until there is an answer. */
+  :root:is(.is-moving, .is-still) .last { height: calc(92px + env(safe-area-inset-bottom)) }
+  :root:is(.is-moving, .is-still) .last h2 { position: absolute; left: 0; right: 0; top: 60px }
+  .last .bar { margin-top: 0 }
+  .last [data-said] { top: calc(100% + 8px) }
+  .last:has([data-said]:not(:empty), .back:target) h2 { visibility: hidden }
+  footer { padding-bottom: env(safe-area-inset-bottom) }
+}
+
+/* ---- the tall film ---- */
+@media (max-aspect-ratio: 17/20) {
+  :root { --bar: 60px }
+  nav a:first-child { display: none }
+  .bar { padding: 0 8px 0 24px }
+  .ask .ghost { left: 24px; right: 76px }
+  .last .bar input { font-size: 1.0625rem }
+  .last .bar [type=submit] { padding: 0 18px }
+
+  .hero { padding: max(76px, calc(env(safe-area-inset-top) + 60px)) var(--edge) max(14px, env(safe-area-inset-bottom)) }
+  .hero h1 { font-size: min(11.6vw, 6.4svh); max-width: none }
+  .says { margin: auto 0 16px }
+  .says p { font-size: clamp(1rem, 4.4vw, 1.375rem) }
+  .hero .bar { max-width: none }
+  .ready { display: grid; grid-template-columns: auto auto; justify-content: start; justify-items: start; gap: 0 clamp(14px, 40vw - 114px, 64px); margin-top: 8px; padding-left: 24px }
+
+  :root:is(.is-moving, .is-still) .beside { width: 100%; height: auto; padding: max(3lvh, calc(env(safe-area-inset-top) + 8px)) var(--edge) 0; justify-content: flex-start }
+  .beside h2 { font-size: min(11.4vw, 5.6lvh) }
+  .beside p { margin-top: 10px; font-size: clamp(1rem, 4.5vw, 1.5rem); line-height: 1.32 }
+  .beside .try { margin-top: 6px }
+  .roomy { display: none }
+  .tight { display: inline }
+  .beside .say { --bar: 52px; margin-top: 12px; padding: 0 26px; font-size: 1.0625rem }
+  :root:is(.is-moving, .is-still) :is(#change, #twinkle) .beside::before { left: -30%; top: -30%; width: 160%; height: 150% }
+
+  :root:is(.is-moving, .is-still) .board { --lamp: calc(1050px / 75); padding: 0 52px;
+    & h2 { font-size: 143px }
+    & p { margin-top: 26px; font-size: 44px }
+  }
+  /* The plate rocks to the right, nearly to the edge of a phone. */
+  :root:is(.is-moving, .is-still) .dish { padding: 0 170px 260px 130px;
+    & h2 { font-size: 92px }
+    & p { margin-top: 24px; font-size: 42px }
+  }
+  /* Clear of the board's bolts. */
+  :root:is(.is-moving, .is-still) .plank { padding: 40px 50px 0 96px;
+    & h2 { font-size: 102px }
+    & p { margin-top: 18px; font-size: 45px }
+  }
+
+  /* Under the ledge the name stands on: `--tall` is how high the picture is, as in fit.ts. */
+  :root:is(.is-moving, .is-still) .last { --tall: min(max(100lvh, 200vw), 107.5lvh); top: calc(min(.56 * var(--tall), 100lvh - .395 * var(--tall)) + 24px); bottom: auto; height: auto }
+
+  .over { --r: 74vw; --rise: 19.5vw; padding: calc(var(--rise) + 12vw) var(--edge) }
+  .over h2 { font-size: min(11.6vw, 6.5rem) }
+  .notice ul, .questions dl { grid-template-columns: minmax(0, 1fr) }
+  .giant { margin: calc(118px + 4vw) 0 44px }
+  .nudge { right: 0; bottom: calc(106px * var(--s) + 10px); gap: 14px; padding: 12px 12px 12px 24px; border-radius: 34px 34px 10px 34px; font-size: 1.125rem }
+}
+
+/* ---- no script: what can't answer isn't offered ---- */
+@media (scripting: none) {
+  .ask, .ready, .try, .giant, .notice .lead { display: none }
+  .notice ul { margin-top: 44px }
+}
+
+/* None at all: however short, a transition also has lengths change by degrees, and the page would be measured halfway. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important }
+  .is-still .poster { transition: opacity .4s, visibility 0s .4s !important }
+  .is-still .is-shown .poster { transition: opacity .4s !important }
+}

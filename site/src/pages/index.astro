@@ -1,0 +1,153 @@
+---
+import Page from '../layouts/Page.astro'
+import Place from '../parts/Place.astro'
+import { cuts } from '../film/cuts.ts'
+import '../styles/home.css'
+
+const title = 'Elpis: the iPhone app that turns into the app you need'
+const description = 'Elpis starts empty. Tell it what you need and it turns into that app. Ask again and it changes.'
+const ready = [
+  { go: 'guitar', words: 'Learn guitar', ask: 'I want to learn guitar' },
+  { go: 'stadium', words: 'Run a 5K', ask: 'I want to run a 5K' },
+  { go: 'floor', words: 'Speak Spanish', ask: 'I want to speak Spanish' },
+  { go: 'garden', words: 'Keep basil alive', ask: 'Keep my basil alive' },
+]
+const questions = [
+  ['When can I have it?', 'It runs on iPhone today, but it isn’t in the App Store yet. Leave your email below and we’ll write to you when it is. There is no Android version yet.'],
+  ['What will it cost?', 'We haven’t set a price.'],
+  ['How long does it take to make an app?', 'About a minute and a half for a first one. It asks you up to two questions, then makes two or three screens.'],
+  ['Is it one app or many?', 'As many as you like. Your guitar app and your running app live side by side inside Elpis.'],
+  ['Who writes the screens?', 'Claude, made by Anthropic. When you ask for something it is sent your recent messages, the app you’re in with everything in it, the names and looks of your other Elpis apps, the last things you did, and your first name if you gave one.'],
+  ['Where do my things live?', 'On your phone. When you ask for something, what’s in that app goes to Claude with your message.'],
+  ['What can’t it do?', 'The apps it makes can’t send notifications, look into any other app, or use the internet, the camera or the microphone.'],
+  ['What if I don’t like a change?', 'Undo it. The last eight changes to an app can be put back.'],
+]
+---
+<Page title={title} description={description} theme="#51123A">
+  <header>
+    <a class="mark" href="#top">Elpis</a>
+    <nav aria-label="Page">
+      <a href="#questions">Questions</a>
+      <a href="#early">Join the waitlist</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <Place loop="sea" stay={0.1} pan={0.5} id="top" isFirst>
+      <div class="words hero">
+        <h1>I turn into the&nbsp;app you&nbsp;need.</h1>
+        <div class="says">
+          <p class="lead">Elpis is an iPhone app that starts empty and becomes what you ask for.</p>
+          <p class="answer" role="status"></p>
+        </div>
+        <form class="bar ask" role="search">
+          <div class="bar-warm" aria-hidden="true"></div>
+          <label class="vh" for="need">What do you need?</label>
+          <span class="ghost" aria-hidden="true"></span>
+          <input id="need" type="text" maxlength="120" autocomplete="off" autocapitalize="sentences" enterkeyhint="go">
+          <button type="submit" aria-label="Go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </form>
+        <div class="ready" role="group" aria-label="Four to try here">
+          {ready.map(({ go, words, ask }) => <button type="button" data-go={go} data-ask={ask}>{words}</button>)}
+        </div>
+      </div>
+    </Place>
+
+    {/* The film, and the phones in it: for the keyboard they come after the first words. */}
+    <div class="stage" data-land={cuts.land.path} data-port={cuts.port.path}></div>
+
+    <Place loop="guitar" flight="rise" stay={0.62} pan={0.45} id="guitar">
+      <div class="words beside" data-typed="126-150">
+        <h2><span class="vh">“I want to learn guitar.”</span><span class="typed" aria-hidden="true">“I want to learn guitar.”</span></h2>
+        <p>I asked if you’d ever played. Then I put the chords, the strum and the tuning in one app.</p>
+        <p class="try"><span class="fine">The phone works. Press a string.</span><span class="coarse">Tap the phone to play it.</span></p>
+      </div>
+    </Place>
+
+    <Place loop="stadium" flight="strings" stay={0.62} pan={0.565} id="run">
+      <div class="words sign board" data-typed="108-133" data-until="54" data-goes-tall="8-18" data-wide="1100x660" data-tall="1050x441">
+        <h2><span class="vh">“I want to run a 5K.”</span><span class="typed" aria-hidden="true">“I want to run a 5K.”</span></h2>
+        <p>27 runs over nine weeks. The first only asks you to run for a minute at a time.</p>
+      </div>
+    </Place>
+
+    <Place loop="floor" flight="plates" stay={0.62} pan={0.425} id="spanish">
+      <div class="words sign dish" data-typed="96-118" data-goes="20-30" data-goes-tall="3-13" data-wide="1000x1000" data-tall="1000x1000">
+        <h2><span class="vh">“I want to speak Spanish.”</span><span class="typed" aria-hidden="true">“I want to speak Spanish.”</span></h2>
+        <p>I asked what for. Family in Mexico, so I picked 25 things to say in their house. Turn a plate over.</p>
+      </div>
+    </Place>
+
+    <Place loop="garden" flight="basil" stay={0.62} pan={0.56} tone="light" id="basil">
+      <div class="words sign plank" data-typed="82-106" data-until="46" data-wide="1000x600" data-tall="1000x400">
+        <h2><span class="vh">“Keep my basil alive.”</span><span class="typed" aria-hidden="true">“Keep my basil alive.”</span></h2>
+        <p>I say which pots to check for water today, and what to do when one wilts.</p>
+      </div>
+    </Place>
+
+    <Place loop="row" flight="hall" stay={0.75} pan={0.45} id="change">
+      <div class="words beside" data-typed="124-146">
+        <h2><span class="vh">Ask again and I change.</span><span class="typed" aria-hidden="true">Ask again and I change.</span></h2>
+        <p><span class="roomy">I sit in the corner of every app I make. Tap me there</span><span class="tight">Tap me</span> and say what’s missing.</p>
+        <button class="bar say" type="button" data-ride="sky"><span class="bar-warm" aria-hidden="true"></span><span>Add Twinkle Twinkle</span></button>
+      </div>
+    </Place>
+
+    <Place loop="sky" flight="stars" stay={1.55} pan={0.45} id="twinkle">
+      <div class="words beside" data-typed="84-108" data-until="0">
+        <h2><span class="vh">Now it has a song.</span><span class="typed" aria-hidden="true">Now it has a song.</span></h2>
+        <p>A new tab teaches it note by note, at your own pace. <span class="tells"><span class="there">Not what you meant?</span><span class="gone">Want it after all?</span> <button type="button" data-tell="undo" data-again="twinkle"><span class="there">Undo it.</span><span class="gone">Add it again.</span></button></span></p>
+      </div>
+    </Place>
+
+    <div class="over">
+      <div class="dawn" aria-hidden="true"></div>
+      <section class="notice" aria-labelledby="notice">
+        <div class="notice-words">
+          <h2 id="notice">I notice what you&nbsp;use.</h2>
+          <p class="lead">Open Tune a few times. I’ll offer to put it first.</p>
+        </div>
+        <div class="giant"></div>
+        <ul>
+          <li>Do the same thing three times in a row and I’ll offer a button for it.</li>
+          <li>If a screen breaks, I’ll offer to fix it.</li>
+          <li>I always ask first.</li>
+        </ul>
+      </section>
+
+      <section class="questions" id="questions" aria-labelledby="questions-title">
+        <h2 id="questions-title">Questions</h2>
+        <dl>
+          {questions.map(([q, a]) => <div><dt>{q}</dt><dd>{a}</dd></div>)}
+        </dl>
+      </section>
+      <div class="dusk" aria-hidden="true"></div>
+    </div>
+
+    <Place loop="clouds" flight="morning" stay={1.02} lead={0.55} tone="light" id="early">
+      <div class="words last" data-typed="146-154">
+        <h2>I’m not in the App Store yet.</h2>
+        <form class="bar" data-waitlist action="/api/waitlist" method="post">
+          <div class="bar-warm" aria-hidden="true"></div>
+          <label class="vh" for="email">Your email address</label>
+          <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="Your email">
+          <input class="trap" name="wl_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button type="submit" aria-label="Join the waitlist"><span class="roomy">Join the waitlist</span><span class="tight">Join</span></button>
+          <p data-said aria-live="polite"></p>
+        </form>
+        <p class="back" id="joined">You’re on the list.</p>
+        <p class="back" id="wl-bad">That email address doesn’t look right.</p>
+        <p class="back" id="wl-down">That didn’t go through. Try again in a minute.</p>
+      </div>
+      <footer>
+        <a href="/privacy">Privacy</a>
+        <span>© 2026 Elpis</span>
+      </footer>
+    </Place>
+  </main>
+</Page>
+
+<script>
+  import '../parts/waitlist.ts'
+  import '../parts/home.ts'
+</script>

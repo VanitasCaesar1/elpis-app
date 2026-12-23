@@ -1,0 +1,13 @@
+.tb{position:relative;width:288px;height:66px;border-radius:33px;background:#fff;color:#17131F;box-shadow:0 10px 26px -8px rgb(10 8 20/.32)}
+.tb-glide{position:absolute;left:5px;top:5px;height:56px;border-radius:28px;background:#ECEAF1}
+.tb .tb-tab{position:absolute;left:5px;top:5px;height:56px;margin:0;border:0;background:none;padding:0 3px;color:inherit;font-family:Archivo,sans-serif;font-size:12px;font-weight:660;font-stretch:78%;line-height:1.25;letter-spacing:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.tb .tb-tab:focus-visible{outline:3px solid #6E8BFF;outline-offset:-3px;border-radius:28px}
+.tb-in{display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .26s cubic-bezier(.34,1.56,.64,1)}
+.tb-tab:active .tb-in{transform:scale(.92);transition:transform .1s cubic-bezier(.22,1,.36,1)}
+.tb-tab svg{display:block;width:30px;height:28px;transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+.tb-tab[aria-selected=true] svg{transform:scale(1.12)}
+.tb-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){
+  .tb-in,.tb-tab svg{transition:none}
+  .tb-tab:active .tb-in{transform:none;opacity:.6}
+}

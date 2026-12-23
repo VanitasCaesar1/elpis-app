@@ -1,0 +1,6 @@
+{
+  "extends": "astro/tsconfigs/strictest",
+  "include": [".astro/types.d.ts", "src", "scripts", "tests"],
+  "exclude": ["dist", "functions"],
+  "compilerOptions": { "allowImportingTsExtensions": true, "exactOptionalPropertyTypes": false, "noPropertyAccessFromIndexSignature": false }
+}

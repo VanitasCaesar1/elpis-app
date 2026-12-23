@@ -1,0 +1,70 @@
+---
+import Page from '../layouts/Page.astro'
+---
+<Page title="Privacy · Elpis" description="What this site keeps, what the iPhone app sends to Claude, and what it keeps on your phone." theme="#FFFFFF">
+  <div class="column">
+    <header><a class="mark" href="/">Elpis</a></header>
+
+    <main id="main" tabindex="-1">
+      <h1>What we keep, and what we don’t.</h1>
+
+      <figure>
+        <figcaption>This website keeps one thing, and only if you join the waitlist. This is the whole record:</figcaption>
+        <dl>
+          <div><dt>email</dt><dd>you@example.com</dd></div>
+          <div><dt>at</dt><dd>when you joined</dd></div>
+        </dl>
+      </figure>
+
+      <section aria-labelledby="site">
+        <h2 id="site">This website</h2>
+        <p>We keep that record so we can write to you about Elpis. Cloudflare runs this site for us: it stores the record, and it sees your IP address when you visit.</p>
+        <p>To have it deleted, write to <a href="mailto:hello@elpis.vestapowered.in">hello@elpis.vestapowered.in</a>. Cloudflare’s backups let go of it within 30 days after that.</p>
+        <p>There are no cookies and no analytics. The apps you can try on the page run inside your browser and keep nothing: reload and they start again.</p>
+      </section>
+
+      <section aria-labelledby="app">
+        <h2 id="app">The iPhone app</h2>
+        <h3>Kept on your phone</h3>
+        <p>Your apps and what you put in them, your messages, the last things you did, and your first name if you gave one. The last app you deleted is kept too, so you can bring it back. If your iPhone is backed up, all of this is in the backup.</p>
+        <h3>Sent to Claude</h3>
+        <p>Claude, made by Anthropic, plans and writes the screens. When you send a message, or say yes to something Elpis offers, your phone sends Claude:</p>
+        <ul>
+          <li>your recent messages in that app</li>
+          <li>the app’s name, look and screens, and everything you’ve put in it</li>
+          <li>the names, looks and colours of your other Elpis apps</li>
+          <li>the last things you did in that app, and when</li>
+          <li>what went wrong on a screen, if something did</li>
+          <li>your first name, if you gave one</li>
+        </ul>
+        <p>It goes straight from your phone to Anthropic, which sees your IP address too. It isn’t sent to us.</p>
+        <h3>What the apps it makes can’t do</h3>
+        <p>They can’t send notifications, look into any other app, or use the internet, the camera or the microphone.</p>
+      </section>
+    </main>
+
+    <footer><a href="/">Back to Elpis</a></footer>
+  </div>
+</Page>
+
+<style>
+  .column { max-width: 40rem; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 48px max(24px, env(safe-area-inset-left)) }
+  header a, footer a { display: inline-flex; align-items: center; min-height: 44px }
+  .mark { font-size: 1.75rem; font-weight: 650; letter-spacing: -.055em; text-decoration: none }
+  main { outline: none }
+  h1 { font-size: clamp(2.75rem, 1.5rem + 4vw, 4.5rem); margin: 56px 0 40px }
+  figure { background: var(--sun); color: var(--sun-ink); border-radius: 6px; padding: 28px 28px 24px; rotate: -1.2deg; box-shadow: 0 1px 1px rgb(23 19 31 / .14), 0 22px 34px -22px rgb(23 19 31 / .45) }
+  figcaption { font-size: var(--type-lead); font-weight: 600; letter-spacing: -.024em; line-height: 1.22; text-wrap: balance }
+  dl { margin-top: 24px; font-family: var(--mono); letter-spacing: 0 }
+  dl div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); padding: 12px 0 8px; border-top: 1.5px solid rgb(42 29 0 / .28) }
+  dd { overflow-wrap: anywhere }
+  section { margin-top: 72px }
+  h2 { font-size: var(--type-title); margin-bottom: 20px }
+  h3 { font-size: var(--type-lead); margin: 32px 0 8px; letter-spacing: -.024em; line-height: 1.2 }
+  p + p { margin-top: 14px }
+  ul { list-style: disc; padding-left: 1.2em; margin: 12px 0 16px }
+  li { margin-top: 6px }
+  li::marker { color: var(--hush) }
+  p a { font-weight: 600; overflow-wrap: anywhere; padding-block: 13px }
+  footer { margin-top: 72px; border-top: 1px solid var(--glide); padding-top: 16px }
+</style>
