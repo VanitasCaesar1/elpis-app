@@ -20,7 +20,7 @@ export interface Pose { tab: string; data?: Record<string, unknown>; undo?: stri
 /** How long she thinks before a change happens. */
 const THINKS = 700
 const PREPARED: ChangeId[] = ['dark', 'light', 'first', 'twinkle']
-const ONLY = 'On this page I only have these.'
+const ONLY = 'On this website, I can only make these changes.'
 
 const MARKUP = `${STATUS}
 <i class="ph-corner" style="left:0;top:0"></i><i class="ph-corner" style="left:390px;top:0"></i>

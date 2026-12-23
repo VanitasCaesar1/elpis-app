@@ -1,15 +1,15 @@
 ---
 import Page from '../layouts/Page.astro'
 ---
-<Page title="Privacy · Elpis" description="What this site keeps, what the iPhone app sends to Claude, and what it keeps on your phone." theme="#FFFFFF">
+<Page title="Privacy · Elpis" description="What this website saves, what the iPhone app sends to Claude, and what stays on your phone." theme="#FFFFFF">
   <div class="column">
     <header><a class="mark" href="/">Elpis</a></header>
 
     <main id="main" tabindex="-1">
-      <h1>What we keep, and what we don’t.</h1>
+      <h1>What we keep and what we don’t.</h1>
 
       <figure>
-        <figcaption>This website keeps one thing, and only if you join the waitlist. This is the whole record:</figcaption>
+        <figcaption>This website only saves something if you join the waitlist. This is everything we save:</figcaption>
         <dl>
           <div><dt>email</dt><dd>you@example.com</dd></div>
           <div><dt>at</dt><dd>when you joined</dd></div>
@@ -18,28 +18,28 @@ import Page from '../layouts/Page.astro'
 
       <section aria-labelledby="site">
         <h2 id="site">This website</h2>
-        <p>We keep that record so we can write to you about Elpis. Cloudflare runs this site for us: it stores the record, and it sees your IP address when you visit.</p>
-        <p>To have it deleted, message <a href="https://x.com/phantommenace_x">@phantommenace_x</a> on X. Cloudflare’s backups let go of it within 30 days after that.</p>
-        <p>There are no cookies and no analytics. The apps you can try on the page run inside your browser and keep nothing: reload and they start again.</p>
+        <p>We use your email address to send you news about Elpis. This website runs on Cloudflare, which stores your entry for us and sees your IP address when you visit.</p>
+        <p>To have your entry deleted, message <a href="https://x.com/phantommenace_x">@phantommenace_x</a> on X. It can stay in Cloudflare’s backups for up to 30 days after that.</p>
+        <p>We don’t use cookies or analytics. The apps you can try on the home page run in your browser and don’t save anything. If you reload the page, they start over.</p>
       </section>
 
       <section aria-labelledby="app">
         <h2 id="app">The iPhone app</h2>
         <h3>Kept on your phone</h3>
-        <p>Your apps and what you put in them, your messages, the last things you did, and your first name if you gave one. The last app you deleted is kept too, so you can bring it back. If your iPhone is backed up, all of this is in the backup.</p>
+        <p>Your apps and everything you put in them, your messages, the last things you did, and your first name if you’ve shared it. Elpis also keeps the last app you deleted, so you can bring it back. If you back up your iPhone, all of this is included in the backup.</p>
         <h3>Sent to Claude</h3>
-        <p>Claude, made by Anthropic, plans and writes the screens. When you send a message, or say yes to something Elpis offers, your phone sends Claude:</p>
+        <p>Elpis uses Claude, an AI model made by Anthropic, to plan and build the screens. When you send a message, or say yes to something Elpis suggests, your phone sends Claude:</p>
         <ul>
           <li>your recent messages in that app</li>
           <li>the app’s name, look and screens, and everything you’ve put in it</li>
           <li>the names, looks and colours of your other Elpis apps</li>
-          <li>the last things you did in that app, and when</li>
-          <li>what went wrong on a screen, if something did</li>
-          <li>your first name, if you gave one</li>
+          <li>the last things you did in that app, and when you did them</li>
+          <li>what went wrong, if a screen stopped working</li>
+          <li>your first name, if you’ve shared it</li>
         </ul>
-        <p>It goes straight from your phone to Anthropic, which sees your IP address too. It isn’t sent to us.</p>
-        <h3>What the apps it makes can’t do</h3>
-        <p>They can’t send notifications, look into any other app, or use the internet, the camera or the microphone.</p>
+        <p>All of this goes straight from your phone to Anthropic, which also sees your IP address. It isn’t sent to us.</p>
+        <h3>What the apps can’t do</h3>
+        <p>The apps Elpis builds can’t send notifications, access other apps, or use the internet, camera or microphone.</p>
       </section>
     </main>
 

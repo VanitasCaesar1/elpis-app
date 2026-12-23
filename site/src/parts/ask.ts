@@ -13,7 +13,7 @@ const READY: { go: WorldId, heard: RegExp }[] = [
   { go: 'plants', heard: /\bbasil\b|\bplants?\b(?!-)|\bherbs?\b|\bbalcony\b|\bgarden/ },
 ]
 export const placeFor = (words: string) => READY.find(r => r.heard.test(words.toLowerCase()))
-const SORRY = 'That one needs the app itself. On this page I can turn into the four below.'
+const SORRY = 'I only have four apps ready on this website. Pick one below to try it.'
 /** Times round by itself, and how long each world stays. */
 const ROUNDS = 2, STAYS = 4200
 
@@ -152,7 +152,7 @@ export function askBar(form: HTMLFormElement, her: Persona, show: () => Show | n
       document.querySelector(`[data-world=${found.go}]`)!.scrollIntoView()
       return
     }
-    if (await become(found.go, words)) answer.textContent = matchMedia('(pointer: coarse)').matches ? 'Done. Tap the phone to use it.' : 'Done. The phone works, so try it.'
+    if (await become(found.go, words)) answer.textContent = matchMedia('(pointer: coarse)').matches ? 'Done. Tap the phone to try it.' : 'Done. Try the app on the phone.'
   }
 
   for (const b of ready) {

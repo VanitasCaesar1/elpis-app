@@ -7,7 +7,7 @@ export type WaitlistState = 'sending' | 'done' | 'failed'
 const SENDING = 'Sending…'
 const DONE = 'You’re on the list.'
 const ALREADY = 'You’re already on the list.'
-const OFFLINE = 'You’re offline. Your address is still in the box.'
+const OFFLINE = 'You’re offline. Connect to the internet and try again.'
 const PATIENCE = 10_000
 
 /** Addresses that got through from this page. Kept in memory only. */

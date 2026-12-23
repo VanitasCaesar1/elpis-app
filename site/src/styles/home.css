@@ -98,8 +98,8 @@ nav a:active { translate: 0 1px }
 
 /* Closer than anywhere else, and leaning into it. */
 #run .slot { top: -6svh; height: 108svh; right: 3.5vw }
-#run .words { width: 57vw; padding: 10svh 0 0 var(--edge) }
-.runs { left: var(--edge); bottom: 0; width: min(55vw, 96.5vw - var(--edge) - 52svh - 44px); height: 46svh; container-type: size; cursor: ew-resize; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none }
+#run .words { width: 57vw; padding: 7.5svh 0 0 var(--edge) }
+.runs { left: var(--edge); bottom: 0; width: min(55vw, 96.5vw - var(--edge) - 52svh - 44px); height: min(46svh, var(--room, 46svh)); container-type: size; cursor: ew-resize; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none }
 .bars { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: .42vw }
 .bars i { flex: 1; display: flex; flex-direction: column-reverse; gap: 3px; height: calc(var(--v) * 78%); transform-origin: 50% 100%; transition: scale .4s var(--give) }
 .bars b { border-radius: 3px; background: #fff; transition: background-color .15s }
@@ -330,7 +330,7 @@ footer :is(a, span) { display: inline-flex; align-items: center; min-height: 44p
   }
   .strings { left: 0; right: 0; top: 35svh; box-shadow: 0 -10px 0 #7A2A4C }
   .ask-again { width: auto }
-  #change .slot { top: 45svh; height: 54svh }
+  #change .slot { top: 47svh; height: 52svh }
   .act { min-height: 58px; margin-top: 18px; padding: 0 24px; font-size: 1.1875rem; border-radius: 15px }
 
   :is(.runs, .plates, .basil) { position: relative; inset: auto; width: auto }
