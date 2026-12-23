@@ -10,11 +10,11 @@ export const ADD = 'INSERT INTO waitlist (email, at) VALUES (?, ?) ON CONFLICT (
 const SHAPE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/
 
 export const MSG = {
-  bad: 'That email address doesn’t look right.',
-  send: 'Send an email address.',
-  down: 'That didn’t go through. Try again in a minute.',
-  setup: 'The waitlist isn’t set up yet.',
-  busy: 'That’s a lot at once. Try again in a minute.',
+  bad: 'That doesn’t look like an email address.',
+  send: 'Please enter your email address.',
+  down: 'Something went wrong. Please try again in a minute.',
+  setup: 'The waitlist isn’t open yet.',
+  busy: 'Too many tries. Please try again in a minute.',
 }
 const STATUS = { bad: 400, send: 400, down: 503, setup: 500, busy: 429 }
 const SHOWN = { bad: 'bad', send: 'bad', down: 'down', setup: 'down', busy: 'down' }

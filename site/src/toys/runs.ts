@@ -21,6 +21,7 @@ export function runs(host: HTMLElement, does: (change: Change) => void) {
   host.innerHTML = `<div class="bib"><b></b><p></p></div><div class="bars">${RUNS.map((r, i) => `<i style="--v:${r.all / 30};--i:${i}">${r.parts.map(p => `<b style="flex:${p}"></b>`).join('')}</i>`).join('')}</div>
 <input type="range" min="1" max="${RUNS.length}" value="1" aria-label="A run in the plan">`
   const range = host.querySelector('input')!, bars = [...host.querySelectorAll<HTMLElement>('.bars i')], bib = host.querySelector<HTMLElement>('.bib')!
+  const words = host.closest('section')!.querySelector<HTMLElement>('.words')!
   let at = 0
   function show(n: number) {
     if (n === at) return
@@ -38,6 +39,8 @@ export function runs(host: HTMLElement, does: (change: Change) => void) {
   }
   /** The number hangs clear of every bar it is over. */
   function lift() {
+    // Beside the phone the words are above it: the tallest bar leaves room for the number under them.
+    host.style.setProperty('--room', `${Math.round((words.offsetParent!.clientHeight - words.offsetTop - words.offsetHeight - bib.offsetHeight - 24) / 0.8)}px`)
     const half = Math.min(0.5, bib.offsetWidth / (host.clientWidth || 1) / 2), mid = Math.min(1 - half, Math.max(half, (at - 0.5) / RUNS.length))
     host.style.setProperty('--now', String(Math.max(...RUNS.filter((_, i) => (i + 1) / RUNS.length > mid - half && i / RUNS.length < mid + half).map(r => r.all / 30))))
   }

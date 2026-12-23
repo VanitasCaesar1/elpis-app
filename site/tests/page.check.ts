@@ -95,7 +95,7 @@ check('something it can’t do here gets an answer, and typing again clears it',
   await open(page)
   await page.locator('#need').fill('plan my wedding')
   await page.keyboard.press('Enter')
-  await wait(page, 'an answer', () => document.querySelector('.answer')!.textContent!.includes('needs the app itself'))
+  await wait(page, 'an answer', () => document.querySelector('.answer')!.textContent!.includes('four apps ready'))
   same(await page.evaluate(() => scrollY), 0, 'the page stays')
   await page.locator('#need').press('Backspace')
   same(await page.locator('.answer').textContent(), '', 'the answer after typing')
@@ -129,7 +129,7 @@ check('Add Twinkle Twinkle, and undo it', LAPTOP, async page => {
   await open(page)
   await visit(page, 'change')
   await arrive(page, 'change', 'First Frets')
-  for (const [words, isThere, bg] of [['Add Twinkle Twinkle', true, '#141C5E'], ['Undo it', false, '#F58A1F'], ['Add Twinkle Twinkle', true, '#141C5E']] as const) {
+  for (const [words, isThere, bg] of [['Add Twinkle Twinkle', true, '#141C5E'], ['Remove the song', false, '#F58A1F'], ['Add Twinkle Twinkle', true, '#141C5E']] as const) {
     await push(page, page.locator('#change').getByRole('button', { name: words }))
     await hasSong(page, isThere)
     await page.waitForTimeout(500)
@@ -144,7 +144,7 @@ check('asked for on the live phone, the page changes too', LAPTOP, async page =>
   await page.waitForTimeout(500)
   await press(page, '.ph-ideas button', 'twinkle')
   await hasSong(page, true)
-  same(await page.getByRole('heading', { name: 'Now it has a' }).isVisible(), true, 'the words')
+  same(await page.getByRole('heading', { name: 'Now it teaches a' }).isVisible(), true, 'the words')
 })
 check('the song is still there after a look somewhere else', LAPTOP, async page => {
   await open(page)
@@ -157,7 +157,7 @@ check('the song is still there after a look somewhere else', LAPTOP, async page 
   await visit(page, 'change')
   await arrive(page, 'change', 'First Frets')
   await hasSong(page, true)
-  await push(page, page.locator('#change').getByRole('button', { name: 'Undo it' }))
+  await push(page, page.locator('#change').getByRole('button', { name: 'Remove the song' }))
   await hasSong(page, false)
 })
 check('taken by its edge the phone turns, and ends with its face to you', LAPTOP, async page => {
@@ -411,7 +411,7 @@ check('on a phone it says so when it can’t', PHONE, async page => {
   await open(page)
   await page.locator('#need').fill('I want to bake bread')
   await page.keyboard.press('Enter')
-  await wait(page, 'an answer to see', () => { const a = document.querySelector('.answer')!, b = a.getBoundingClientRect(); return a.textContent!.includes('needs the app itself') && b.height > 20 && b.top > 0 && b.bottom < innerHeight })
+  await wait(page, 'an answer to see', () => { const a = document.querySelector('.answer')!, b = a.getBoundingClientRect(); return a.textContent!.includes('four apps ready') && b.height > 20 && b.top > 0 && b.bottom < innerHeight })
 })
 check('close up, the app stays as it was left and nothing behind it can be reached', PHONE, async page => {
   await open(page)
@@ -512,7 +512,7 @@ check('turned by its edge, the app is as it was left', LAPTOP, async page => {
   await press(page, '[role=tab]', 'run')
   await shows(page, '/live/run/run', /week 4, day 1/i)
 })
-check('Undo it takes the song away and nothing else, even while she is thinking', LAPTOP, async page => {
+check('Remove the song takes the song away and nothing else, even while she is thinking', LAPTOP, async page => {
   await open(page)
   await visit(page, 'change')
   await arrive(page, 'change', 'First Frets')
@@ -522,7 +522,7 @@ check('Undo it takes the song away and nothing else, even while she is thinking'
   await page.waitForTimeout(400)
   await press(page, '.ph-ideas button', 'dark')
   await page.waitForTimeout(150)
-  await push(page, page.getByRole('button', { name: 'Undo it' }))
+  await push(page, page.getByRole('button', { name: 'Remove the song' }))
   await hasSong(page, false)
   await wait(page, 'the first words back', () => !document.querySelector('#change')!.classList.contains('is-changed'))
   await press(page, '.ph-face')
@@ -605,6 +605,29 @@ check('what is said beside her keeps its old colour until the new one is under i
   }))
   same([/^radial-gradient\([^#]*(rgb\(255, 234, 242\)|#FFEAF2)/i.test(seen), /linear-gradient\((rgb\(29, 20, 7\)|#1D1407)/i.test(seen)], [true, true], `new inside, old outside: ${seen}`)
 })
+check('the number over the runs never covers the words', LAPTOP, async page => {
+  await open(page)
+  for (const [width, height] of [[1024, 768], [1280, 720], [1366, 650], [1440, 900], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(400)
+    await visit(page, 'run')
+    await arrive(page, 'run')
+    await page.waitForTimeout(900)
+    const over = await page.evaluate(() => {
+      const bib = document.querySelector<HTMLElement>('.bib')!, range = document.querySelector<HTMLInputElement>('.runs input')!, bad: number[] = []
+      bib.style.transition = 'none'
+      const words = [...document.querySelectorAll('#run .words > :is(h2, p)')].map(p => { const r = document.createRange(); r.selectNodeContents(p); return [...r.getClientRects()] }).flat()
+      for (let n = 1; n <= 27; n++) {
+        range.value = String(n)
+        range.dispatchEvent(new Event('input'))
+        const b = bib.getBoundingClientRect()
+        if (words.some(w => b.left < w.right && b.right > w.left && b.top < w.bottom - 3 && b.bottom > w.top)) bad.push(n)
+      }
+      return bad
+    })
+    same(over, [], `runs whose number lies over the words at ${width} by ${height}`)
+  }
+})
 check('going on just as the window changes size isn’t undone', LAPTOP, async page => {
   await open(page)
   await page.setViewportSize({ width: 1100, height: 780 })
@@ -663,15 +686,15 @@ check('with the keyboard the phone can be used where it stands, and left again',
   await arrive(page, 'change', 'First Frets')
   await page.getByRole('button', { name: 'Add Twinkle Twinkle' }).focus()
   await page.keyboard.press('Enter')
-  await wait(page, 'the other button with the keyboard', () => document.activeElement?.textContent === 'Undo it')
-  same(await page.locator('[data-told]').textContent(), 'Now it has a song.', 'what is told')
+  await wait(page, 'the other button with the keyboard', () => document.activeElement?.textContent === 'Remove the song')
+  same(await page.locator('[data-told]').textContent(), 'The song was added.', 'what is told')
 })
 check('if the drawing never comes, the page still answers', LAPTOP, async page => {
   await page.route(/_astro\/(show|scene)\.[^/]*js/, r => r.abort())
   await page.goto(url, { waitUntil: 'load' })
   same(await page.locator('.ghost').textContent(), 'I want to learn guitar', 'the bar')
   await push(page, page.getByRole('button', { name: 'Add Twinkle Twinkle' }))
-  same([await page.getByRole('heading', { name: 'Now it has a' }).isVisible(), await page.locator('#change .slot img').getAttribute('src')], [true, '/screens/night.webp'], 'the song')
+  same([await page.getByRole('heading', { name: 'Now it teaches a' }).isVisible(), await page.locator('#change .slot img').getAttribute('src')], [true, '/screens/night.webp'], 'the song')
 })
 for (const [w, h] of [[427, 240], [640, 320], [844, 340], [320, 568]] as const) check(`at ${w} by ${h} nothing to press is off the page`, { viewport: { width: w, height: h } }, async page => {
   await open(page)
@@ -689,7 +712,7 @@ for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as cons
     const said = (words: string) => page.waitForFunction(w => document.querySelector('[data-said]')!.textContent === w, words, { timeout: 8000 }).catch(async () => { throw new Error(`it says “${await page.locator('[data-said]').textContent()}”, not “${words}”`) })
     await page.locator('#email').fill('nobody')
     await page.keyboard.press('Enter')
-    await said('That email address doesn’t look right.')
+    await said('That doesn’t look like an email address.')
     same(await page.locator('#email').getAttribute('aria-invalid'), 'true', 'the field is marked')
     await page.locator('#email').fill('someone@example.com')
     await page.keyboard.press('Enter')
@@ -726,7 +749,7 @@ check('offline, the address stays in the box', LAPTOP, async page => {
   await page.route('**/api/waitlist', r => r.abort())
   await page.locator('#email').fill('someone@example.com')
   await page.keyboard.press('Enter')
-  await wait(page, 'a reason', () => /didn’t go through|offline/.test(document.querySelector('[data-said]')!.textContent!))
+  await wait(page, 'a reason', () => /went wrong|offline/.test(document.querySelector('[data-said]')!.textContent!))
   same(await page.locator('#email').inputValue(), 'someone@example.com', 'the address')
 })
 for (const [size, options] of [['a laptop', LAPTOP], ['a phone', PHONE]] as const) {
@@ -871,7 +894,7 @@ check('without script nothing sticks out on a phone, or is offered that can’t 
 check('without script: every heading and the form', { ...LAPTOP, javaScriptEnabled: false }, async page => {
   await page.goto(url)
   const text = await page.locator('main').innerText()
-  for (const words of ['I turn into the', 'I notice what you', 'Questions', 'I’m not in the App Store yet.']) if (!text.replace(/\u00a0/g, ' ').includes(words)) throw new Error(`no “${words}”`)
+  for (const words of ['I turn into the', 'I notice your', 'Questions', 'I’m not in the App Store yet.']) if (!text.replace(/\u00a0/g, ' ').includes(words)) throw new Error(`no “${words}”`)
   await page.locator('#email').fill('someone@example.com')
   await page.locator('#early [type=submit]').click()
   await page.waitForLoadState()

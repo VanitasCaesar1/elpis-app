@@ -49,7 +49,7 @@ function sing(isThere: boolean) {
     show.wave.open(el, left, top)
   }
   if (had) change.querySelector<HTMLElement>(isThere ? '.act.then' : '.act.there')!.focus({ preventScroll: true })
-  told.textContent = isThere ? 'Now it has a song.' : 'Put back as it was.'
+  told.textContent = isThere ? 'The song was added.' : 'The song was removed.'
 }
 for (const b of document.querySelectorAll<HTMLElement>('[data-tell]')) b.addEventListener('click', () => {
   const id = b.dataset['tell']!, isThere = id === 'twinkle', world = isThere ? 'night' : 'strum', phone = show?.phone()

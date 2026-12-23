@@ -56,7 +56,7 @@ export class Show {
     this.at = this.stops[0]!
     this.paint = document.querySelector<HTMLElement>('.paint')!
     stage.prepend(stand.el)
-    stage.insertAdjacentHTML('beforeend', `<div class="shade"></div><button type="button" class="close" aria-label="Put the phone back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/></svg></button><div class="glass" inert></div><button type="button" class="cover" hidden><span aria-hidden="true">Tap<br>to use</span></button>`)
+    stage.insertAdjacentHTML('beforeend', `<div class="shade"></div><button type="button" class="close" aria-label="Close the phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/></svg></button><div class="glass" inert></div><button type="button" class="cover" hidden><span aria-hidden="true">Tap<br>to use</span></button>`)
     this.glass = stage.querySelector<HTMLElement>('.glass')!
     this.cover = stage.querySelector<HTMLElement>('.cover')!
     this.hear()
