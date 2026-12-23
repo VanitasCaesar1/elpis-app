@@ -73,6 +73,6 @@ Elpis stops asking Claude after $50 in all and says so once at $20. The count st
 
 Persona comes from [persona](https://github.com/VanitasCaesar1/persona), and the tab bar grew out of [tabcn](https://github.com/VanitasCaesar1/tabcn). `ios/` and `android/` began as NitroUI's template ([MIT](licences/NitroUI.txt)). The type is [Archivo](https://github.com/Omnibus-Type/Archivo) and [IBM Plex Mono](https://github.com/IBM/plex), both under the SIL Open Font License; their licences are in `site/public/fonts/`.
 
-Elpis itself has no licence yet: read it, but please ask before you use any of it.
+## Licence
 
-© 2026 Chakravarthi Chintapatla
+[MIT](LICENSE) © 2026 Chakravarthi Chintapatla. The two typefaces keep their own licence, the SIL Open Font License.
